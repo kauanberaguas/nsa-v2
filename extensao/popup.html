@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Minhas Notas</title>
+  <style>
+    body { margin: 0; width: 300px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: #0e1118; color: #e8ebf2; }
+    main { padding: 16px; }
+    h1 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+    h1 img { width: 22px; height: 22px; border-radius: 5px; }
+    .linha { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #222838; }
+    .linha span:first-child { color: #9aa3b5; }
+    .ok { color: #4ade80; } .ruim { color: #f87171; } .aviso { color: #fbbf24; }
+    button { width: 100%; margin-top: 12px; padding: 9px; border: 0; border-radius: 8px; background: #5b8cff; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    p { color: #9aa3b5; font-size: 12px; margin: 10px 0 0; }
+    #msg { min-height: 1em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><img src="icons/icon32.png" alt="">Minhas Notas</h1>
+    <div class="linha"><span>App no computador</span><span id="app">verificando…</span></div>
+    <div class="linha"><span>Aba do NSA</span><span id="aba">verificando…</span></div>
+    <div class="linha"><span>Último envio</span><span id="ultimo">—</span></div>
+    <div id="msg" class="small"></div>
+    <button id="enviar">Enviar agora</button>
+    <p>Entre no NSA normalmente por este navegador e deixe o app Minhas Notas aberto. Enquanto a aba do NSA estiver aberta, os dados são reenviados a cada hora. Sua senha não passa pela extensão.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

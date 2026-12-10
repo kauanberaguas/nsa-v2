@@ -1,126 +1,127 @@
 # Minhas Notas
 
-App para Windows e Android que pega suas **menções, faltas e horário do NSA** (nsaetec.com.br), guarda tudo no seu aparelho e faz as contas que o NSA não faz:
+App para **Android** e **Windows** que pega suas **menções, faltas e horário do NSA** (nsaetec.com.br), guarda tudo no seu aparelho e faz as contas que o NSA não faz.
+
+> Projeto não oficial, feito por aluno, sem vínculo com o Centro Paula Souza ou com o NSA.
+
+## Baixar
+
+| Aparelho | Arquivo |
+|---|---|
+| 📱 Android | [MinhasNotas-Android.apk](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/MinhasNotas-Android.apk) |
+| 💻 Windows | [MinhasNotas-Windows.exe](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/MinhasNotas-Windows.exe) |
+| 🧩 Extensão (Chrome, Opera, Edge) | [MinhasNotas-Extensao.zip](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/MinhasNotas-Extensao.zip) |
+
+Todas as versões ficam na página de [Releases](https://github.com/kauanberaguas/nsa-v2/releases).
+
+## O que ele faz
 
 - **Quanto falta para passar.** Usa I=1, R=2, B=3, MB=4 e média = soma dos 4 bimestres ÷ 4. Para cada matéria mostra se você já passou, qual menção precisa no próximo bimestre e o resultado com cada menção possível.
-- **Quantas vezes ainda dá para faltar em cada dia da semana**, cruzando o horário com o limite de faltas de cada matéria. Exemplo: "Segunda: pode faltar mais 2". O app também mostra qual matéria é o limite.
+- **Quantas vezes ainda dá para faltar em cada dia da semana**, cruzando o horário com o limite de faltas (25%) de cada matéria, e qual matéria é o limite.
 - **Simulador:** "e se eu faltar 1 quarta e 2 sextas?"
-- **Todas as séries**, incluindo a próxima (matérias, carga horária e limite de faltas antes de começar).
+- **Todas as séries**, inclusive a próxima (matérias, carga horária e limite de faltas antes de começar).
 - **Funciona com o NSA fora do ar:** mostra os últimos dados salvos.
 - **Notificações** quando sai menção nova, aparece falta nova ou a sessão expira.
 
+A média mínima e a regra de faltas podem ser ajustadas na aba **Ajustes**.
+
+## Seus dados e sua senha
+
+- O app **não faz login sozinho**. Você entra no próprio site do NSA, como sempre (código da Etec, RM, senha e a verificação de segurança).
+- **A senha nunca é salva** e não passa pelo app nem pela extensão.
+- As notas ficam **só no seu aparelho**. Não existe servidor do app: cada pessoa usa o próprio login.
+
+## Como instalar
+
+### 📱 Android
+
+1. Baixe o `MinhasNotas-Android.apk` pelo celular e abra.
+2. Se pedir, permita **instalar apps desta fonte**.
+3. Abra o app, toque em **Entrar no NSA** e faça o login. Quando você entrar, a janela fecha e o app baixa tudo.
+4. O app atualiza sempre que você abre ou volta para ele.
+
+> Se ao instalar uma versão nova aparecer "app não instalado", desinstale a versão antiga e instale de novo. Os dados voltam no próximo login.
+
+### 💻 Windows
+
+1. Baixe e abra o `MinhasNotas-Windows.exe`.
+2. Se aparecer **"O Windows protegeu o computador"**, clique em **Mais informações → Executar assim mesmo** (o app não tem assinatura paga).
+3. Abra o app e clique em **Entrar no NSA**.
+4. O app fica na bandeja do sistema (perto do relógio) e atualiza sozinho a cada hora.
+
+> No Windows, a verificação de segurança do NSA às vezes falha dentro da janela do app. Se acontecer, use a extensão abaixo.
+
+### 🧩 Extensão do navegador (para usar com o app do Windows)
+
+Com a extensão, você faz login no NSA pelo seu navegador de sempre e ela manda os dados para o app do Windows.
+
+1. Baixe o `MinhasNotas-Extensao.zip` e extraia (botão direito → **Extrair tudo**).
+2. Abra a página de extensões do navegador:
+   - Chrome: `chrome://extensions`
+   - Opera / Opera GX: `opera://extensions`
+   - Edge: `edge://extensions`
+3. Ligue o **Modo do desenvolvedor**.
+4. Clique em **Carregar sem compactação** e escolha a pasta `MinhasNotas-Extensao` que você extraiu. Não apague essa pasta depois.
+5. Deixe o app **Minhas Notas** aberto no Windows.
+6. Entre no NSA pelo navegador. Em alguns segundos os dados aparecem no app, com o aviso "Via extensão".
+
+Enquanto a aba do NSA estiver aberta, a extensão reenvia os dados a cada hora. Clique no ícone da extensão para ver o status ou usar **Enviar agora**.
+
+> Opera GX: se a VPN do navegador estiver ligada, a verificação do NSA pode falhar. Desligue para entrar.
+
+## Problemas comuns
+
+| Problema | O que fazer |
+|---|---|
+| "Sessão expirada" | O NSA encerra a sessão depois de um tempo. Entre de novo. |
+| Extensão mostra "App no computador: fechado" | Abra o Minhas Notas no Windows (ele pode estar só na bandeja). |
+| Extensão mostra "falta entrar" | Faça o login no NSA pelo navegador. |
+| Alguma tela vazia ou com dados estranhos | O NSA pode ter mudado. Abra uma [issue](https://github.com/kauanberaguas/nsa-v2/issues) contando o que aconteceu. |
+| Seu curso usa notas em número, não menções | Por enquanto o app foi feito para cursos com menções (I, R, B, MB). |
+
 ---
 
-## Como funciona o login
+## Para quem quer mexer no código
 
-O NSA pede o "Não sou um robô", então **o app não loga sozinho**. Funciona assim:
+Tecnologias: HTML, CSS e JavaScript puro na interface (`www/`), **Electron** no Windows (`electron/`), **Capacitor** no Android e uma extensão **Manifest V3** (`extensao/`).
 
-1. Você clica em **Entrar no NSA**. Abre a página normal do NSA dentro do app.
-2. Você faz o login como sempre (código da Etec, RM, senha e captcha).
-3. O app percebe que você entrou, fecha a janela e baixa boletim, faltas e horário.
-4. Enquanto a sessão estiver ativa, ele atualiza sozinho. Quando o NSA derrubar a sessão, ele avisa e você entra de novo.
+```
+www/js/parser.js       lê as tabelas das páginas do NSA
+www/js/calc.js         cálculo de média, faltas e simulador
+www/js/nsa-client.js   busca as páginas com a sessão aberta (inclusive trocar de série)
+www/js/app.js          telas do app
+electron/main.js       app do Windows (login, bandeja, porta local 47811 da extensão)
+extensao/              extensão do navegador (usa parser.js e nsa-client.js do www/)
+```
 
-**A senha nunca é salva pelo app.** O login é feito direto no site do NSA.
-
-### Diferenças entre Windows e Android
-
-| | Windows | Android |
-|---|---|---|
-| Atualização automática | Sim, a cada 1 h (configurável). Fica na bandeja do sistema | Quando você abre ou volta para o app |
-| Iniciar com o computador | Sim (opção em Ajustes) | — |
-| Sessão | Dura enquanto o NSA deixar | Fechar o app de vez apaga a sessão, aí precisa entrar de novo |
-| Dados salvos | Sempre disponíveis | Sempre disponíveis |
-
----
-
-## Gerar os instaladores (grátis, pelo GitHub)
-
-Você não precisa instalar nada no PC. O GitHub compila o `.exe` e o `.apk` para você.
-
-1. Crie uma conta em <https://github.com> (grátis).
-2. Crie um repositório novo (**New repository**), por exemplo `minhas-notas`. **Marque como Private.**
-3. Envie os arquivos desta pasta para o repositório:
-   - mais fácil: instale o **GitHub Desktop**, escolha *Add existing repository*, aponte para esta pasta e clique em *Publish*;
-   - ou no site: *Add file → Upload files* e arraste **todo o conteúdo** da pasta. A pasta `.github` precisa ir junto, é ela que tem o build.
-4. No repositório, abra a aba **Actions**. O build **Gerar instaladores** começa sozinho. Se não começar, clique nele e depois em **Run workflow**.
-5. Em uns 10 minutos, abra o build terminado e baixe em **Artifacts**:
-   - `MinhasNotas-Windows` traz o instalador (`Minhas Notas Setup 1.0.0.exe`) e a versão portátil (`MinhasNotas-portatil-1.0.0.exe`);
-   - `MinhasNotas-Android` traz o `MinhasNotas.apk`.
-
-### Instalar
-
-- **Windows:** como o app não tem assinatura paga, o Windows pode mostrar "O Windows protegeu o computador". Clique em *Mais informações → Executar assim mesmo*.
-- **Android:** passe o `.apk` para o celular e abra. O Android vai pedir para permitir "instalar apps desta fonte". Permita só para o app que você usou para abrir o arquivo.
-
-> Dica: para baixar direto no celular sem fazer login no GitHub, crie uma *tag* (por exemplo `v1.0.0`) em **Releases → Draft a new release**. O build também anexa o `.apk` e o `.exe` na Release.
-
----
-
-## Rodar no seu PC (opcional, para mexer no código)
+### Rodar no PC
 
 Precisa do [Node.js](https://nodejs.org) 20 ou mais novo.
 
 ```bash
 npm install
-npm start               # abre o app de Windows em modo desenvolvimento
+npm start               # abre o app do Windows em modo desenvolvimento
 npm run build:win       # gera o instalador em dist/ (no Windows)
 ```
+
+Para testar a extensão sem o build, copie `www/js/parser.js` e `www/js/nsa-client.js` para `extensao/lib/` e carregue a pasta `extensao` em **Carregar sem compactação**.
 
 Android (precisa do Android Studio):
 
 ```bash
 npx cap add android     # só na primeira vez
 npx cap sync android
-npx cap open android    # abre no Android Studio para rodar no celular/emulador
+npx cap open android
 ```
 
-Testes (leem as páginas salvas em `test/fixtures`):
+### Gerar uma versão nova
 
-```bash
-npm i -D playwright && npx playwright install chromium
-node test/run-tests.mjs                          # leitura das páginas + cálculos
-npx electron test/electron-e2e.js                # app de Windows contra um "NSA de mentira"
-node test/screens.mjs                            # prints da interface em test/shots
-```
+O GitHub Actions (`.github/workflows/build.yml`) compila tudo sozinho.
 
----
+1. Mande as alterações para a branch `main`.
+2. Em **Releases → Draft a new release**, crie uma tag nova (por exemplo `v1.2.0`) e publique, deixando a descrição em branco.
+3. Em uns 10 minutos o `.apk`, o `.exe`, o `.zip` da extensão e as instruções de instalação aparecem na release.
 
-## Estrutura
+## Licença
 
-```
-www/                 interface (HTML/CSS/JS puro), igual no Windows e no Android
-  js/parser.js       lê as tabelas do NSA (Boletim, Aulas e Faltas, Horário)
-  js/calc.js         médias, quanto precisa, faltas por dia, simulador, novidades
-  js/nsa-client.js   baixa as páginas usando a sessão do login (inclui os "postbacks" do ASP.NET)
-  js/bridge-android.js  login, HTTP, armazenamento e notificações no Android (Capacitor)
-  js/app.js          telas
-electron/            app de Windows: janela, login, bandeja, notificações
-capacitor.config.json  app de Android
-.github/workflows/   build automático do .exe e .apk
-test/                testes e páginas de exemplo (com nome trocado)
-```
-
-### Páginas do NSA usadas
-
-| Dado | Página |
-|---|---|
-| Menções (todas as séries) | `/alunos/alunos_mencoes.aspx` (+ "EXIBIR BOLETIM" e troca de série no combo) |
-| Faltas, limite e frequência | `/alunos/alunos_faltas.aspx` |
-| Horário | `/alunos/alunos_horario.aspx` |
-
-São 3 páginas por atualização, mais as outras séries uma vez por dia. Isso dá menos acessos do que você mesmo abrindo o NSA no navegador.
-
-Se o NSA mudar o layout, o lugar para ajustar é o `www/js/parser.js`.
-
----
-
-## Regras usadas (dá para mudar em Ajustes)
-
-- **Média mínima: 2,0 (R).** Se a escola arredonda a média, use 1,5.
-- **Faltas:** o padrão é **por matéria** (até 25% da carga horária de cada uma, igual à coluna "Faltas permitidas" do NSA). Também dá para ver pelo **total da série**.
-- Matérias que já deram toda a carga horária aparecem como "encerrada" e não contam para "quantas vezes posso faltar".
-- A menção final de verdade é decidida no Conselho de Classe. O app só faz a conta.
-
-## Plano B
-
-Se o login dentro do app der problema, salve as páginas **Boletim**, **Aulas e Faltas** e **Horário** no navegador e use **Ajustes → Importar páginas salvas**. Para salvar, use **Ctrl+S → "Página da Web, completa"**: a opção "somente HTML" pode salvar a série padrão em vez da que está na tela.
+[MIT](LICENSE)

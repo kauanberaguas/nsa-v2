@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Minhas Notas - Conector NSA",
+  "short_name": "Minhas Notas",
+  "version": "1.1.0",
+  "description": "Envia suas menções, faltas e horário do NSA (ETEC) para o app Minhas Notas do seu computador. Você faz o login normalmente no navegador.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://nsaetec.com.br/*",
+    "https://*.nsaetec.com.br/*",
+    "http://127.0.0.1:47811/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://nsaetec.com.br/alunos/*",
+        "https://*.nsaetec.com.br/alunos/*",
+        "https://nsaetec.com.br/Alunos/*",
+        "https://*.nsaetec.com.br/Alunos/*"
+      ],
+      "js": ["lib/parser.js", "lib/nsa-client.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Minhas Notas",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  }
+}

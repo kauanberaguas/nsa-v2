@@ -4,9 +4,11 @@
  * - Janela de login do NSA (você digita RM/senha e marca o captcha)
  * - Requisições ao NSA com os cookies dessa sessão
  * - Fica na bandeja do sistema para atualizar sozinho
+ * - Recebe os dados enviados pela extensão do navegador (porta local 47811)
  */
 const { app, BrowserWindow, ipcMain, session, Tray, Menu, Notification, nativeImage, shell } = require('electron');
 const path = require('path');
+const http = require('http');
 const fs = require('fs');
 
 const PARTITION = 'persist:nsa';
@@ -195,10 +197,67 @@ ipcMain.handle('app:autostart', (_e, enabled) => {
   return true;
 });
 
+/* ---------------- dados vindos da extensão do navegador ---------------- */
+// A extensão roda no seu Chrome/Opera, onde você faz o login normalmente, e manda
+// os dados já lidos para cá. O servidor só escuta no próprio computador (127.0.0.1)
+// e só aceita pedidos vindos de uma extensão.
+const PORTA_EXTENSAO = 47811;
+const LIMITE_BYTES = 8 * 1024 * 1024;
+
+function origemDeExtensao(req) {
+  const o = String(req.headers.origin || '');
+  return /^(chrome|moz)-extension:\/\//.test(o) ? o : null;
+}
+
+function startReceiver() {
+  const srv = http.createServer((req, res) => {
+    const origem = origemDeExtensao(req);
+    const responder = (status, obj) => {
+      const h = { 'Content-Type': 'application/json; charset=utf-8' };
+      if (origem) h['Access-Control-Allow-Origin'] = origem;
+      res.writeHead(status, h);
+      res.end(JSON.stringify(obj));
+    };
+    if (!origem) return responder(403, { ok: false, erro: 'Só aceito pedidos da extensão Minhas Notas.' });
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': origem,
+        'Access-Control-Allow-Methods': 'GET, POST',
+        'Access-Control-Allow-Headers': 'Content-Type',
+      });
+      return res.end();
+    }
+    if (req.method === 'POST' && req.url === '/ping') return responder(200, { ok: true, app: 'minhas-notas', versao: app.getVersion() });
+    if (req.method !== 'POST' || req.url !== '/dados') return responder(404, { ok: false, erro: 'Caminho desconhecido' });
+    if (!/application\/json/i.test(String(req.headers['content-type'] || ''))) return responder(415, { ok: false, erro: 'Formato inválido' });
+
+    let total = 0;
+    const partes = [];
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > LIMITE_BYTES) { responder(413, { ok: false, erro: 'Dados grandes demais' }); req.destroy(); return; }
+      partes.push(c);
+    });
+    req.on('end', () => {
+      if (total > LIMITE_BYTES) return;
+      let pacote;
+      try { pacote = JSON.parse(Buffer.concat(partes).toString('utf8')); } catch (e) { return responder(400, { ok: false, erro: 'JSON inválido' }); }
+      const d = pacote && pacote.dados;
+      if (!d || !d.boletim || !Array.isArray(d.boletim.componentes)) return responder(400, { ok: false, erro: 'Dados incompletos' });
+      if (!win || win.isDestroyed()) return responder(503, { ok: false, erro: 'O app ainda está abrindo' });
+      win.webContents.send('dados-extensao', { origin: String(pacote.origin || ''), dados: d });
+      responder(200, { ok: true });
+    });
+  });
+  srv.on('error', (e) => console.error('Receptor da extensão não iniciou:', e.message));
+  srv.listen(PORTA_EXTENSAO, '127.0.0.1');
+}
+
 /* ---------------- ciclo de vida ---------------- */
 app.whenReady().then(() => {
   createWindow();
   createTray();
+  startReceiver();
 });
 
 app.on('before-quit', () => { quitting = true; });

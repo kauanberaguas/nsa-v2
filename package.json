@@ -1,7 +1,7 @@
 {
   "name": "minhas-notas",
   "productName": "Minhas Notas",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Notas, menções e faltas do NSA (ETEC) salvas no seu aparelho, com cálculos de média e de faltas.",
   "author": "Kauan Beraguas",
   "license": "MIT",
@@ -30,7 +30,9 @@
   "build": {
     "appId": "br.kauan.minhasnotas",
     "productName": "Minhas Notas",
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "electron/**",
       "www/**",
@@ -40,16 +42,16 @@
       "!**/node_modules/@capgo/**"
     ],
     "win": {
-      "target": ["nsis", "portable"],
+      "target": [
+        "nsis"
+      ],
       "icon": "resources/icon.png"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Minhas Notas"
-    },
-    "portable": {
-      "artifactName": "MinhasNotas-portatil-${version}.exe"
+      "shortcutName": "Minhas Notas",
+      "artifactName": "MinhasNotas-Windows.${ext}"
     }
   }
 }

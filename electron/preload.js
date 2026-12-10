@@ -15,4 +15,5 @@ contextBridge.exposeInMainWorld('NSABridge', {
     set: (key, value) => ipcRenderer.invoke('store:set', key, value),
   },
   onSyncNow: (cb) => ipcRenderer.on('sync-now', () => cb()),
+  onDadosExtensao: (cb) => ipcRenderer.on('dados-extensao', (_e, pacote) => cb(pacote)),
 });

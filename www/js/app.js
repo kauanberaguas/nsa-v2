@@ -111,7 +111,11 @@
     }
     toast('Faça o login na janela do NSA. Quando você entrar, eu continuo daqui.');
     const r = await bridge.login(S.cfg.origin);
-    if (!r || !r.ok) { toast(r && r.error ? 'Erro ao abrir o NSA: ' + r.error : 'Login cancelado'); return; }
+    if (!r || !r.ok) {
+      if (r && r.error) toast('Erro ao abrir o NSA: ' + r.error);
+      else toast(bridge.platform === 'electron' ? 'Login cancelado. Se a verificação de segurança falhar aqui, use a extensão do navegador (veja em Ajustes).' : 'Login cancelado');
+      return;
+    }
     if (r.origin) S.cfg.origin = r.origin;
     S.session = 'ok';
     await persist();
@@ -132,6 +136,26 @@
     timer = setInterval(() => {
       if (S.session === 'ok' || S.session === 'offline') sync({});
     }, min * 60000);
+  }
+
+  /* ---------------- dados enviados pela extensão do navegador ---------------- */
+  async function receberExtensao(pacote) {
+    const novo = pacote && pacote.dados;
+    if (!novo || !novo.boletim || !Array.isArray(novo.boletim.componentes)) return;
+    if (!novo.horario && S.data && S.data.horario) novo.horario = S.data.horario;
+    if (!novo.faltas && S.data && S.data.faltas) novo.faltas = S.data.faltas;
+    const changes = C.diferencas(S.data, novo);
+    S.data = { ...novo, syncedAt: Date.now(), viaExtensao: true };
+    if (pacote.origin && /^https:\/\/([a-z0-9-]+\.)*nsaetec\.com\.br$/i.test(pacote.origin)) S.cfg.origin = pacote.origin;
+    if (changes.length) {
+      S.log = [...changes.map((c) => ({ ...c, em: Date.now() })), ...S.log].slice(0, 80);
+      if (S.cfg.notificar) {
+        bridge.notify(changes.length === 1 ? 'Novidade no NSA' : `${changes.length} novidades no NSA`, changes.slice(0, 4).map((c) => c.texto).join('\n'));
+      }
+    }
+    await persist();
+    toast(changes.length ? `Recebido da extensão: ${changes.length} novidade(s)` : 'Dados recebidos da extensão do navegador');
+    render();
   }
 
   /* ---------------- importar páginas salvas ---------------- */
@@ -164,6 +188,7 @@
       ok: ['ok', 'Conectado'], expired: ['warn', 'Sessão expirada'], offline: ['bad', 'NSA fora do ar'], unknown: ['', bridge.canLogin ? 'Desconectado' : 'Modo offline'],
     };
     let [cls, label] = map[S.session] || map.unknown;
+    if (S.session !== 'ok' && S.data && S.data.viaExtensao) { cls = 'ok'; label = 'Via extensão'; }
     if (S.syncing) { cls = 'ok busy'; label = 'Atualizando…'; }
     pill.className = 'pill ' + cls;
     pill.textContent = label;
@@ -214,7 +239,8 @@
           ${podeLogar ? `<li>Clique em <b>Entrar no NSA</b>. Abre a página normal do NSA.</li>
           <li>Faça o login como sempre (código da Etec, RM, senha e o "Não sou um robô").</li>
           <li>Pronto: o app detecta que você entrou, baixa boletim, faltas e horário e guarda tudo.</li>
-          <li>Sua senha não é salva pelo app.</li>` : `<li>No NSA, abra <b>Boletim</b>, <b>Aulas e Faltas</b> e <b>Horário</b>.</li>
+          <li>Sua senha não é salva pelo app.</li>
+          ${bridge.platform === 'electron' ? '<li>Se a verificação de segurança do NSA der erro nessa janela, use a <b>extensão do navegador</b>: instale no Chrome ou Opera, entre no NSA por lá e os dados chegam aqui sozinhos (detalhes em Ajustes).</li>' : ''}` : `<li>No NSA, abra <b>Boletim</b>, <b>Aulas e Faltas</b> e <b>Horário</b>.</li>
           <li>Em cada uma, aperte <b>Ctrl+S</b> e salve como "Página da Web, somente HTML".</li>
           <li>Clique em <b>Importar páginas salvas</b> e escolha os três arquivos.</li>`}
         </ol>
@@ -305,7 +331,7 @@
       <div class="grid cols-3" style="margin-top:14px">
         <div class="card"><h3>Menções</h3><div class="big ok-t">${ok}<span class="muted" style="font-size:18px"> / ${men.length}</span></div><div class="muted small">matérias já garantidas (média ≥ ${fmt(S.cfg.mediaMinima)})</div></div>
         <div class="card"><h3>Precisam de atenção</h3><div class="big ${precisa.length || ruim.length ? 'warn-t' : 'ok-t'}">${precisa.length + ruim.length}</div><div class="muted small">matérias que ainda dependem do último bimestre</div></div>
-        <div class="card"><h3>Atualização</h3><div class="big" style="font-size:22px;margin-top:10px">${esc(relTime(S.data.syncedAt))}</div><div class="muted small">${S.data.importado ? 'importado de páginas salvas' : bridge.canBackground ? `atualiza sozinho a cada ${S.cfg.intervalo} min` : 'atualiza quando você abre o app'}</div></div>
+        <div class="card"><h3>Atualização</h3><div class="big" style="font-size:22px;margin-top:10px">${esc(relTime(S.data.syncedAt))}</div><div class="muted small">${S.data.viaExtensao ? 'recebido da extensão do navegador' : S.data.importado ? 'importado de páginas salvas' : bridge.canBackground ? `atualiza sozinho a cada ${S.cfg.intervalo} min` : 'atualiza quando você abre o app'}</div></div>
       </div>
 
       <div class="section-title"><h2>Atenção</h2><span class="muted">${alerts.length ? '' : 'nada preocupante'}</span></div>
@@ -512,6 +538,10 @@
             ${bridge.canLogin ? '<button class="btn btn-sm" data-action="login">Entrar no NSA</button><button class="btn btn-ghost btn-sm" data-action="logout">Sair</button>' : '<span class="muted small">Disponível no app de Windows/Android.</span>'}
           </div>
         </div>
+        ${bridge.platform === 'electron' ? `<div class="form-row">
+          <div class="lbl"><b>Extensão do navegador</b><span>Para quando o login por aqui falhar na verificação de segurança. Instale a extensão "Minhas Notas" no Chrome ou Opera (arquivo da página de Releases no GitHub), entre no NSA pelo navegador e deixe este app aberto: os dados chegam aqui sozinhos e são reenviados a cada hora enquanto a aba do NSA estiver aberta.</span></div>
+          <span class="muted small">${S.data && S.data.viaExtensao ? 'Recebendo dados da extensão.' : 'Nenhum dado recebido ainda.'}</span>
+        </div>` : ''}
         <div class="form-row">
           <div class="lbl"><b>Importar páginas salvas</b><span>Plano B: salve Boletim, Aulas e Faltas e Horário com Ctrl+S e importe aqui.</span></div>
           <button class="btn btn-ghost btn-sm" data-action="import">Escolher arquivos</button>
@@ -631,6 +661,7 @@
     schedule();
     setInterval(renderChrome, 60000); // atualiza o "há X min"
     if (bridge.onSyncNow) bridge.onSyncNow(() => sync({ manual: false, force: true }));
+    if (bridge.onDadosExtensao) bridge.onDadosExtensao((p) => receberExtensao(p));
     if (bridge.onResume) bridge.onResume(() => {
       if (!S.data || Date.now() - (S.data.syncedAt || 0) > 10 * 60000) sync({ force: true });
     });
