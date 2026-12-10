@@ -39,8 +39,11 @@
           handles.push(await InAppBrowser.addListener('urlChangeEvent', async (ev) => {
             const url = ev && ev.url ? ev.url : '';
             if (/\/alunos\//i.test(url)) {
+              // primeiro conclui o login, só depois fecha a janela
+              // (senão o evento de fechar chega antes e vira "login cancelado")
+              let o; try { o = new URL(url).origin; } catch (e) { o = undefined; }
+              finish({ ok: true, origin: o });
               try { await InAppBrowser.close(); } catch (e) { /* ignora */ }
-              finish({ ok: true, origin: new URL(url).origin });
             }
           }));
           handles.push(await InAppBrowser.addListener('closeEvent', () => finish({ ok: false })));
