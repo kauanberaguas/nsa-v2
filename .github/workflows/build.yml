@@ -67,4 +67,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MinhasNotas-Android
+          path: android/app/build/outputs/apk/debug/*.apk
+      - name: Publicar na Release (só em tags)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/*.apk
