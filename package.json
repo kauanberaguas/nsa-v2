@@ -1,7 +1,7 @@
 {
   "name": "minhas-notas",
   "productName": "Minhas Notas",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "description": "Notas, menções e faltas do NSA (ETEC) salvas no seu aparelho, com cálculos de média e de faltas.",
   "author": "Kauan Beraguas",
   "license": "MIT",
@@ -11,8 +11,7 @@
     "build:win": "electron-builder --win --publish never",
     "android:add": "cap add android",
     "android:sync": "cap sync android",
-    "android:open": "cap open android",
-    "test": "node test/run-tests.mjs"
+    "android:open": "cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

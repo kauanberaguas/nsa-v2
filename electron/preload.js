@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('NSABridge', {
   platform: 'electron',
+  os: process.platform,
   canLogin: true,
   canBackground: true,
   login: (origin) => ipcRenderer.invoke('nsa:login', origin),
@@ -10,6 +11,7 @@ contextBridge.exposeInMainWorld('NSABridge', {
   logout: () => ipcRenderer.invoke('nsa:logout'),
   notify: (title, body) => ipcRenderer.invoke('notify', title, body),
   setAutostart: (on) => ipcRenderer.invoke('app:autostart', on),
+  setTema: (tema) => ipcRenderer.invoke('app:tema', tema),
   storage: {
     get: (key) => ipcRenderer.invoke('store:get', key),
     set: (key, value) => ipcRenderer.invoke('store:set', key, value),

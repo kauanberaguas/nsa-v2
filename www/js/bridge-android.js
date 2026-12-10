@@ -9,6 +9,14 @@
 
   const { CapacitorHttp, CapacitorCookies, Preferences, App, LocalNotifications, InAppBrowser } = Cap.Plugins;
 
+  // Segurança: o app só conversa com o NSA (nsaetec.com.br)
+  function enderecoPermitido(url) {
+    try {
+      const u = new URL(String(url));
+      return u.protocol === 'https:' && (u.hostname === 'nsaetec.com.br' || u.hostname.endsWith('.nsaetec.com.br'));
+    } catch (e) { return false; }
+  }
+
   let notifPermission = null;
   async function ensureNotifPermission() {
     if (notifPermission !== null) return notifPermission;
@@ -27,6 +35,7 @@
     /** Abre o NSA numa janela dentro do app. Você faz o login (e o captcha); o app detecta quando entrou. */
     login(origin) {
       return new Promise(async (resolve) => {
+        if (!enderecoPermitido(origin)) return resolve({ ok: false, error: 'Endereço do NSA inválido. Use https://nsaetec.com.br' });
         let done = false;
         const handles = [];
         const finish = async (result) => {
@@ -56,6 +65,7 @@
 
     /** Requisição HTTP nativa — usa os mesmos cookies da janela de login (sem CORS). */
     async http({ url, method = 'GET', body, headers }) {
+      if (!enderecoPermitido(url)) throw new Error('Endereço fora do NSA bloqueado');
       const opts = { url, method, headers: headers || {}, responseType: 'text', connectTimeout: 20000, readTimeout: 30000 };
       if (body != null) {
         // formulário do ASP.NET: manda como objeto para o Capacitor codificar

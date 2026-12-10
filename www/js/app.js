@@ -1,7 +1,7 @@
 /*
  * app.js — interface do "Minhas Notas".
  * Plataformas: Windows (Electron, window.NSABridge vem do preload), Android (bridge-android.js)
- * ou navegador comum (modo offline: só importa páginas salvas).
+ * ou navegador comum (só mostra dados já salvos; usado nas prévias).
  */
 (function () {
   'use strict';
@@ -77,6 +77,7 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', tema === 'claro' ? '#f3f2ee' : '#111214');
     try { localStorage.setItem('minhasnotas:tema', tema); } catch (e) { /* sem storage */ }
+    if (bridge.setTema) bridge.setTema(tema);
   }
 
   const S = {
@@ -96,7 +97,7 @@
   async function sync({ manual = false, force = false, afterLogin = false } = {}) {
     if (S.syncing) return;
     if (!bridge.http) {
-      if (manual) toast('Neste modo dá para importar as páginas salvas do NSA (aba Ajustes).');
+      if (manual) toast('Use o app de Windows ou Android para entrar no NSA.');
       return;
     }
     if (S.session === 'expired' && !manual && !force) return; // não insiste sem login
@@ -139,7 +140,7 @@
 
   async function login() {
     if (!bridge.canLogin) {
-      toast('O login direto funciona no app de Windows/Android. Aqui, use "Importar páginas salvas".');
+      toast('O login funciona no app de Windows ou Android.');
       return;
     }
     toast('Faça o login na janela do NSA. Quando você entrar, eu continuo daqui.');
@@ -188,39 +189,6 @@
     }
     await persist();
     toast(changes.length ? `Recebido da extensão: ${changes.length} novidade(s)` : 'Dados recebidos da extensão do navegador');
-    render();
-  }
-
-  /* ---------------- importar páginas salvas ---------------- */
-  async function importFiles(files) {
-    const got = [];
-    const novo = { boletim: S.data?.boletim || null, boletins: { ...(S.data?.boletins || {}) }, faltas: S.data?.faltas || null, horario: S.data?.horario || null };
-    for (const f of files) {
-      const html = await f.text();
-      const r = Client.importHtml(html);
-      if (!r.tipo) continue;
-      if (r.tipo === 'aulas') {
-        if (!novo.faltas) novo.faltas = r.faltas;
-        const k = window.NSAParser.key(r.dados.componente);
-        novo.faltas = { ...novo.faltas, diario: { ...(novo.faltas.diario || {}), [k]: { nome: r.dados.componente, aulas: r.dados.aulas, em: Date.now(), assinatura: null } } };
-        got.push('diário de ' + T(r.dados.componente));
-        continue;
-      }
-      if (r.tipo === 'boletim' || r.tipo === 'boletimOutro') {
-        if (r.dados.modulo) novo.boletins[r.dados.modulo] = r.dados;
-        if (r.tipo === 'boletim') novo.boletim = r.dados;
-        got.push('boletim ' + (r.dados.modulo || '').toLowerCase());
-      } else {
-        if (r.tipo === 'faltas' && novo.faltas && novo.faltas.diario && !r.dados.diario) r.dados.diario = novo.faltas.diario;
-        novo[r.tipo] = r.dados; got.push(r.tipo === 'faltas' ? 'faltas' : 'horário');
-      }
-    }
-    if (!got.length) { toast('Não reconheci esses arquivos. Salve as páginas Boletim, Aulas e Faltas e Horário do NSA.'); return; }
-    const changes = C.diferencas(S.data, novo);
-    S.data = { ...novo, syncedAt: Date.now(), importado: true };
-    if (changes.length) S.log = [...changes.map((c) => ({ ...c, em: Date.now() })), ...S.log].slice(0, 80);
-    await persist();
-    toast('Importado: ' + got.join(', '));
     render();
   }
 
@@ -276,18 +244,15 @@
         <h1>Suas notas e faltas, mesmo com o NSA fora do ar</h1>
         <p>Entre uma vez no NSA por aqui. O app guarda tudo neste aparelho e calcula quanto falta para passar e quantas vezes você ainda pode faltar.</p>
         <div class="actions">
-          ${podeLogar ? '<button class="btn" data-action="login">Entrar no NSA</button>' : ''}
-          <button class="btn btn-ghost" data-action="import">Importar páginas salvas</button>
+          ${podeLogar ? '<button class="btn" data-action="login">Entrar no NSA</button>' : '<p class="muted">Abra pelo app de Windows ou Android para entrar no NSA.</p>'}
         </div>
-        <ol class="steps">
-          ${podeLogar ? `<li>Clique em <b>Entrar no NSA</b>. Abre a página normal do NSA.</li>
+        ${podeLogar ? `<ol class="steps">
+          <li>Clique em <b>Entrar no NSA</b>. Abre a página normal do NSA.</li>
           <li>Faça o login como sempre (código da Etec, RM, senha e o "Não sou um robô").</li>
           <li>Pronto: o app detecta que você entrou, baixa boletim, faltas e horário e guarda tudo.</li>
           <li>Sua senha não é salva pelo app.</li>
-          ${bridge.platform === 'electron' ? '<li>Se a verificação de segurança do NSA der erro nessa janela, use a <b>extensão do navegador</b>: instale no Chrome ou Opera, entre no NSA por lá e os dados chegam aqui sozinhos (detalhes em Ajustes).</li>' : ''}` : `<li>No NSA, abra <b>Boletim</b>, <b>Aulas e Faltas</b> e <b>Horário</b>.</li>
-          <li>Em cada uma, aperte <b>Ctrl+S</b> e salve como "Página da Web, somente HTML".</li>
-          <li>Clique em <b>Importar páginas salvas</b> e escolha os três arquivos.</li>`}
-        </ol>
+          ${bridge.platform === 'electron' ? '<li>Se a verificação de segurança do NSA der erro nessa janela, use a <b>extensão do navegador</b>: instale no Chrome ou Opera, entre no NSA por lá e os dados chegam aqui sozinhos (detalhes em Ajustes).</li>' : ''}
+        </ol>` : ''}
       </div>`;
   }
 
@@ -373,9 +338,9 @@
       </div>
 
       <div class="grid cols-3" style="margin-top:14px">
-        <div class="card"><h3>Menções</h3><div class="big ok-t">${ok}<span class="muted" style="font-size:18px"> / ${men.length}</span></div><div class="muted small">matérias já garantidas (média ≥ ${fmt(S.cfg.mediaMinima)})</div></div>
+        <div class="card"><h3>Menções</h3><div class="big ok-t">${ok}<span class="muted" style="font-size:18px"> / ${men.length}</span></div><div class="muted small">matérias já garantidas (média ≥ ${fmt(S.cfg.mediaMinima)})${mediaGeralInicio()}</div></div>
         <div class="card"><h3>Precisam de atenção</h3><div class="big ${precisa.length || ruim.length ? 'warn-t' : 'ok-t'}">${precisa.length + ruim.length}</div><div class="muted small">matérias que ainda dependem do último bimestre</div></div>
-        <div class="card"><h3>Atualização</h3><div class="big" style="font-size:22px;margin-top:10px">${esc(relTime(S.data.syncedAt))}</div><div class="muted small">${S.data.viaExtensao ? 'recebido da extensão do navegador' : S.data.importado ? 'importado de páginas salvas' : bridge.canBackground ? `atualiza sozinho a cada ${S.cfg.intervalo} min` : 'atualiza quando você abre o app'}</div></div>
+        <div class="card"><h3>Atualização</h3><div class="big" style="font-size:22px;margin-top:10px">${esc(relTime(S.data.syncedAt))}</div><div class="muted small">${S.data.viaExtensao ? 'recebido da extensão do navegador' : bridge.canBackground ? `atualiza sozinho a cada ${S.cfg.intervalo} min` : 'atualiza quando você abre o app'}</div></div>
       </div>
 
       <div class="section-title"><h2>Atenção</h2><span class="muted">${alerts.length ? '' : 'nada preocupante'}</span></div>
@@ -391,12 +356,52 @@
       </div>`;
   }
 
+  function mediaGeralInicio() {
+    const D = C.desempenho(todosBoletins(), S.cfg);
+    const atual = D.series.find((x) => x.modulo === S.data?.boletim?.modulo) || D.series[D.series.length - 1];
+    if (!atual) return '';
+    return `<br>Média geral da ${esc(nomeSerie(atual.modulo))}: <b class="txt">${fmt2(atual.media)}</b>`;
+  }
+
   function chip(m, label) {
     const cls = m && ['MB', 'B', 'R', 'I'].includes(m) ? m : m ? '' : 'vazio';
     return `<span class="chip ${cls}">${esc(m || '–')}<small>${esc(label)}</small></span>`;
   }
 
   
+
+  /* ---------------- desempenho geral (média de todas as matérias) ---------------- */
+  function todosBoletins() {
+    const todas = { ...(S.data?.boletins || {}) };
+    const atual = S.data?.boletim;
+    if (atual && atual.modulo) todas[atual.modulo] = atual;
+    return todas;
+  }
+
+  const serieCurta = (m) => nomeSerie(m).replace(' série', '');
+
+  function desempenhoHtml() {
+    const D = C.desempenho(todosBoletins(), S.cfg);
+    if (!D.series.length) return '';
+    const nb = S.cfg.bimestres || 4;
+    const linhas = D.series.map((sr) => `
+      <tr>
+        <td><b>${esc(serieCurta(sr.modulo))}<span class="hide-sm"> série</span></b></td>
+        ${sr.bimestres.map((b) => `<td class="num">${b.media == null ? '<span class="muted">—</span>' : fmt2(b.media)}</td>`).join('')}
+        <td class="num ano"><b>${fmt2(sr.media)}</b>${sr.completo ? '' : ' <span class="muted small hide-sm">parcial</span>'}</td>
+      </tr>`).join('');
+    return `
+      <div class="section-title" style="margin-top:10px">
+        <h2>Média geral</h2>
+        <span class="muted">todas as matérias juntas</span>
+      </div>
+      <div class="card table-wrap" style="padding:4px 10px">
+        <table class="tbl compacta">
+          <thead><tr><th>Série</th>${Array.from({ length: nb }, (_, i) => `<th class="num">${i + 1}º bim</th>`).join('')}<th class="num">Ano</th></tr></thead>
+          <tbody>${linhas}</tbody>
+        </table>
+      </div>`;
+  }
 
   function viewMencoes() {
     const atual = S.data.boletim;
@@ -450,7 +455,8 @@
       ? `<div class="alert info" style="margin-bottom:14px"><span class="dot"></span><div>A ${esc(nomeSerie(b.modulo))} ainda não começou. Estas são as matérias e a carga horária previstas: ${b.componentes.length} matérias, ${chTotal} aulas no total, limite de ${Math.floor(chTotal * 0.25)} faltas (25%).</div></div>`
       : !ehAtual ? `<div class="alert info" style="margin-bottom:14px"><span class="dot"></span><div>Você está vendo a ${esc(nomeSerie(b.modulo))}. A série atual é a ${esc(nomeSerie(atual.modulo))}.</div></div>` : '';
     return `
-      <div class="section-title" style="margin-top:10px">
+      ${desempenhoHtml()}
+      <div class="section-title">
         <h2>Menções ${b?.modulo ? '· ' + esc(nomeSerie(b.modulo)) : ''}</h2>
         ${seletor}
       </div>
@@ -643,7 +649,7 @@
         <div><span>Última aula</span><b class="menor">${ultAula ? esc(dataCurta(ultAula.iso)) : '—'}</b></div>
         <div><span>Última falta</span><b class="menor ${ultFalta ? 'bad-t' : ''}">${ultFalta ? esc(dataCurta(ultFalta.iso)) : 'nenhuma'}</b></div>
       </div>
-      ${!d ? `<div class="alert info" style="margin-top:14px"><span class="dot"></span><div>O diário desta matéria ainda não foi baixado. Ele vem junto na próxima atualização${S.data.importado ? ', ou importe a página de faltas salva com a matéria aberta' : ''}.</div></div>` : `
+      ${!d ? `<div class="alert info" style="margin-top:14px"><span class="dot"></span><div>O diário desta matéria ainda não foi baixado. Ele vem junto na próxima atualização.</div></div>` : `
       <div class="section-title">
         <h2>Aulas</h2>
         <div class="seg">
@@ -704,10 +710,6 @@
           <div class="lbl"><b>Extensão do navegador</b><span>Para quando o login por aqui falhar na verificação de segurança. Instale a extensão "Minhas Notas" no Chrome ou Opera (arquivo da página de Releases no GitHub), entre no NSA pelo navegador e deixe este app aberto: os dados chegam aqui sozinhos e são reenviados a cada hora enquanto a aba do NSA estiver aberta.</span></div>
           <span class="muted small">${S.data && S.data.viaExtensao ? 'Recebendo dados da extensão.' : 'Nenhum dado recebido ainda.'}</span>
         </div>` : ''}
-        <div class="form-row">
-          <div class="lbl"><b>Importar páginas salvas</b><span>Plano B: salve Boletim, Aulas e Faltas e Horário com Ctrl+S e importe aqui.</span></div>
-          <button class="btn btn-ghost btn-sm" data-action="import">Escolher arquivos</button>
-        </div>
       </div>
 
       <div class="section-title"><h2>Aparência</h2></div>
@@ -761,7 +763,7 @@
           <div class="lbl"><b>Apagar dados salvos</b><span>Remove boletim, faltas, horário e novidades deste aparelho.</span></div>
           <button class="btn btn-danger btn-sm" data-action="wipe">Apagar</button>
         </div>
-        <div class="form-row"><div class="lbl"><span>Minhas Notas 1.2 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
+        <div class="form-row"><div class="lbl"><span>Minhas Notas 1.4 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
       </div>`;
   }
 
@@ -784,7 +786,6 @@
     if (a === 'login') return login();
     if (a === 'logout') return logout();
     if (a === 'sync') return sync({ manual: true });
-    if (a === 'import') return $('#fileImport').click();
     if (a === 'regra') { S.cfg.regraFrequencia = el.dataset.v; await persist(); return render(); }
     if (a === 'dia') { S.dia = Number(el.dataset.i); return render(); }
     if (a === 'serie') { S.serie = el.dataset.v; return render(); }
@@ -796,6 +797,7 @@
     if (a === 'simreset') { S.sim = {}; return render(); }
     if (a === 'abrir-diario') { S.tab = 'diario'; S.diarioSel = el.dataset.k; S.diarioFiltro = 'todas'; render(); window.scrollTo(0, 0); return; }
     if (a === 'fechar-diario') { S.diarioSel = null; render(); window.scrollTo(0, 0); return; }
+    if (a === 'tab') { S.tab = el.dataset.v; render(); window.scrollTo(0, 0); return; }
     if (a === 'ir-diario') { S.tab = 'diario'; S.diarioSel = null; render(); window.scrollTo(0, 0); return; }
     if (a === 'diario-filtro') { S.diarioFiltro = el.dataset.v; return render(); }
     if (a === 'tema' || a === 'alternar-tema') {
@@ -809,19 +811,23 @@
   });
 
   $('#btnSync').addEventListener('click', () => {
-    if (!bridge.http) return toast('Neste modo, importe as páginas salvas em Ajustes.');
+    if (!bridge.http) return toast('Use o app de Windows ou Android para entrar no NSA.');
     if (S.session === 'unknown' && !S.cfg.jaEntrou) return login();
     sync({ manual: true });
   });
 
   document.addEventListener('change', async (e) => {
     const el = e.target;
-    if (el.id === 'fileImport') { await importFiles(Array.from(el.files || [])); el.value = ''; return; }
     const k = el.dataset.cfg;
     if (!k) return;
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.dataset.num) v = Number(v);
-    if (k === 'origin') v = String(v).trim().replace(/\/+$/, '') || DEFAULT_CFG.origin;
+    if (k === 'origin') {
+      v = String(v).trim().replace(/\/+$/, '') || DEFAULT_CFG.origin;
+      let ok = false;
+      try { const u = new URL(v); ok = u.protocol === 'https:' && /(^|\.)nsaetec\.com\.br$/i.test(u.hostname); } catch (err) { ok = false; }
+      if (!ok) { toast('Use um endereço do NSA, como https://nsaetec.com.br'); el.value = S.cfg.origin; return; }
+    }
     S.cfg[k] = v;
     if (k === 'intervalo') schedule();
     if (k === 'autostart' && bridge.setAutostart) bridge.setAutostart(!!v);
@@ -838,6 +844,7 @@
       if (Array.isArray(log)) S.log = log;
     } catch (e) { /* começa vazio */ }
     if (window.__NSA_DEMO__ && !S.data) S.data = window.__NSA_DEMO__; // usado só na prévia
+    if (bridge.platform === 'electron' && bridge.os === 'win32') document.documentElement.classList.add('janela-win');
     aplicarTema();
     render();
     schedule();

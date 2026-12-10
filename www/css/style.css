@@ -24,7 +24,6 @@ html[data-tema="escuro"] {
   --i: #e8675e;
   --track: #2a2b30;
   --sombra: none;
-  --topo-bg: rgba(17, 18, 20, .92);
 }
 
 html[data-tema="claro"] {
@@ -48,7 +47,6 @@ html[data-tema="claro"] {
   --i: #c2372d;
   --track: #e8e6e0;
   --sombra: 0 1px 2px rgba(30, 28, 20, .05);
-  --topo-bg: rgba(243, 242, 238, .94);
 }
 
 :root {
@@ -71,31 +69,47 @@ button { font: inherit; color: inherit; }
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* ---------- topo ---------- */
+/* Uma peça só: no Windows a barra de título fica dentro dela (botões da janela à direita). */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top)) 18px 10px;
-  background: var(--topo-bg); backdrop-filter: blur(8px);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.logo { width: 34px; height: 34px; color: var(--accent); flex: none; }
-.logo svg { width: 100%; height: 100%; }
-.brand-title { font-weight: 650; }
-.brand-sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
-.top-actions { display: flex; align-items: center; gap: 8px; }
+.topo-linha {
+  height: 48px; padding: env(safe-area-inset-top) 12px 0 16px; box-sizing: content-box;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  -webkit-app-region: drag; user-select: none;
+}
+html.janela-win .topo-linha { padding-right: 146px; }
+.topo-linha button, .topo-linha .pill { -webkit-app-region: no-drag; }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.logo { width: 22px; height: 22px; color: var(--accent); flex: none; align-self: center; }
+.logo svg { width: 100%; height: 100%; display: block; }
+.brand-title { font-weight: 650; font-size: 14.5px; white-space: nowrap; }
+.brand-sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.brand-sub::before { content: "·"; margin-right: 10px; opacity: .7; }
+.top-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 
 .pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: 999px; font-size: 12.5px; white-space: nowrap;
-  background: transparent; border: 1px solid var(--line); color: var(--muted);
+  display: inline-flex; align-items: center; gap: 7px; margin-right: 6px;
+  font-size: 12.5px; white-space: nowrap; color: var(--muted);
 }
-.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pill.ok { color: var(--ok); }
 .pill.warn { color: var(--warn); }
 .pill.bad { color: var(--bad); }
 .pill.busy::before { animation: pulse 1s infinite alternate; }
 @keyframes pulse { from { opacity: .25 } to { opacity: 1 } }
+
+.btn-topo {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; min-width: 32px; padding: 0 9px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; font-size: 13.5px;
+  justify-content: center; transition: background-color .15s ease, color .15s ease;
+}
+.btn-topo:hover { background: var(--surface-3); color: var(--text); }
+.btn-topo:disabled { opacity: .6; cursor: default; }
+.btn-topo:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn-topo svg { flex: none; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -114,7 +128,6 @@ button { font: inherit; color: inherit; }
 .btn-danger { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
 .btn-danger:hover { background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .btn-sm { padding: 5px 10px; font-size: 13.5px; }
-.btn-icone { padding: 7px 9px; }
 html[data-tema="escuro"] .ico-sol, html:not([data-tema]) .ico-sol { display: none; }
 html[data-tema="claro"] .ico-lua { display: none; }
 .spin svg { animation: spin .8s linear infinite; }
@@ -126,18 +139,17 @@ html[data-tema="claro"] .ico-lua { display: none; }
 }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* ---------- abas ---------- */
+/* ---------- abas (segunda linha do topo) ---------- */
 .tabs {
   display: flex; gap: 2px; padding: 0; width: calc(100% - 36px); max-width: 1024px; margin: 0 auto;
-  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  display: flex; align-items: center; gap: 7px; padding: 9px 12px 10px;
+  border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 14px;
 }
 .tabs button:first-child { margin-left: -12px; }
-.tabs button {
-  display: flex; align-items: center; gap: 7px; padding: 12px 12px 10px;
-  border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-  background: transparent; color: var(--muted); cursor: pointer;
-}
-.tabs button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabs button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tabs button:hover { color: var(--text); }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 
@@ -215,6 +227,11 @@ main { max-width: 1060px; margin: 0 auto; padding: 10px 18px 48px; }
 .scen .s { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
 .scen .s.pass { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
 .scen .s.fail { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+
+/* ---------- média geral ---------- */
+.tbl.compacta th, .tbl.compacta td { padding: 8px 8px; }
+.tbl.compacta td.ano { white-space: nowrap; }
+b.txt { color: var(--text); }
 
 /* ---------- faltas ---------- */
 .day-card { text-align: left; }
@@ -369,19 +386,18 @@ input[type=text] { min-width: 240px; }
 @media (max-width: 680px) {
   body { font-size: 14.5px; }
   .hide-sm { display: none; }
-  .topbar { padding-left: 14px; padding-right: 14px; }
+  .topo-linha { padding-left: 14px; padding-right: 8px; }
+  .brand-sub { display: none; }
   main { padding: 6px 14px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)); }
   .tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: none; margin: 0;
     justify-content: space-around; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    background: var(--topo-bg); backdrop-filter: blur(8px); border-top: 1px solid var(--line); border-bottom: 0;
+    background: var(--surface); border-top: 1px solid var(--line);
   }
   .tabs { width: auto; }
   .tabs button, .tabs button:first-child { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; flex: 1; border-bottom: 0; margin: 0; min-width: 0; }
-  .pill { font-size: 0; gap: 0; padding: 6px; border: 0; }
-  .pill::before { width: 9px; height: 9px; }
-  .brand-sub { max-width: 46vw; }
-  .top-actions { gap: 6px; }
+  .pill { font-size: 0; gap: 0; margin-right: 8px; }
+  .pill::before { width: 8px; height: 8px; }
   .tabs button.active { color: var(--accent); }
   .grid.cols-3, .grid.cols-3.materias { grid-template-columns: 1fr; }
   .grid.cols-2 { grid-template-columns: 1fr; }
@@ -398,6 +414,7 @@ input[type=text] { min-width: 240px; }
   .stats > div:nth-child(2n) { border-right: 0; }
   .stats > div:nth-last-child(-n+2) { border-bottom: 0; }
   .aula-linha { grid-template-columns: 70px 1fr auto; gap: 10px; }
+  .tbl.compacta { font-size: 13px; }
 
   /* diário em formato de lista no celular */
   .tbl.diario thead { display: none; }

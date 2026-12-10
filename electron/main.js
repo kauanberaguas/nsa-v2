@@ -12,6 +12,24 @@ const http = require('http');
 const fs = require('fs');
 
 const PARTITION = 'persist:nsa';
+
+/* ---------------- segurança: só o site do NSA ---------------- */
+// O app só conversa com o NSA (nsaetec.com.br). Nos testes automáticos, também com o
+// servidor de mentira local (variável MINHAS_NOTAS_TESTE).
+function enderecoPermitido(url) {
+  let u;
+  try { u = new URL(String(url)); } catch (e) { return false; }
+  if (u.protocol === 'https:' && (u.hostname === 'nsaetec.com.br' || u.hostname.endsWith('.nsaetec.com.br'))) return true;
+  return !!process.env.MINHAS_NOTAS_TESTE && u.protocol === 'http:' && u.hostname === '127.0.0.1';
+}
+
+// Cores da barra de título do Windows, iguais ao topo do app em cada tema
+const CORES_TITULO = {
+  escuro: { color: '#191a1d', symbolColor: '#e7e6e3' },
+  claro: { color: '#ffffff', symbolColor: '#1d1d1f' },
+};
+const ALTURA_TITULO = 48;
+const BARRA_INTEGRADA = process.platform === 'win32';
 const ROOT = path.join(__dirname, '..');
 const ICON = path.join(ROOT, 'resources', 'icon.png');
 const START_HIDDEN = process.argv.includes('--hidden');
@@ -44,6 +62,12 @@ function saveStore() {
 }
 
 /* ---------------- sessão do NSA ---------------- */
+function negarPermissoes(ses) {
+  // nenhuma página pode pedir câmera, microfone, localização etc.
+  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
+}
+
 function nsaSession() {
   const ses = session.fromPartition(PARTITION);
   // user-agent de Chrome comum (sem "Electron"), igual ao navegador
@@ -54,13 +78,15 @@ function nsaSession() {
 
 /* ---------------- janelas ---------------- */
 function createWindow() {
+  const tema = ((loadStore()['nsa:cfg'] || {}).tema === 'claro') ? 'claro' : 'escuro';
   win = new BrowserWindow({
+    ...(BARRA_INTEGRADA ? { titleBarStyle: 'hidden', titleBarOverlay: { ...CORES_TITULO[tema], height: ALTURA_TITULO } } : {}),
     width: 1180,
     height: 800,
     minWidth: 380,
     minHeight: 560,
     show: !START_HIDDEN,
-    backgroundColor: '#0e1118',
+    backgroundColor: tema === 'claro' ? '#f3f2ee' : '#111214',
     title: 'Minhas Notas',
     icon: ICON,
     autoHideMenuBar: true,
@@ -75,10 +101,13 @@ function createWindow() {
   win.removeMenu();
   win.loadFile(path.join(ROOT, 'www', 'index.html'));
 
-  // links externos abrem no navegador
+  // links externos (só https) abrem no navegador; a janela do app nunca sai do próprio app
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) e.preventDefault();
   });
 
   win.on('close', (e) => {
@@ -125,6 +154,7 @@ function openLogin(origin) {
       if (loginWin && !loginWin.isDestroyed()) loginWin.close();
     };
 
+    if (!enderecoPermitido(origin)) return resolve({ ok: false, error: 'Endereço do NSA inválido. Use https://nsaetec.com.br' });
     nsaSession();
     loginWin = new BrowserWindow({
       width: 560,
@@ -136,6 +166,10 @@ function openLogin(origin) {
       webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     loginWin.removeMenu();
+    loginWin.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\//i.test(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
 
     const check = (_e, url) => {
       if (/\/alunos\//i.test(url || '')) {
@@ -155,8 +189,7 @@ function openLogin(origin) {
 ipcMain.handle('nsa:login', (_e, origin) => openLogin(String(origin || 'https://nsaetec.com.br')));
 
 ipcMain.handle('nsa:http', async (_e, { url, method = 'GET', body, headers }) => {
-  const u = new URL(url);
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('URL inválida');
+  if (!enderecoPermitido(url)) throw new Error('Endereço fora do NSA bloqueado');
   const ses = nsaSession();
   const res = await ses.fetch(url, {
     method,
@@ -189,6 +222,13 @@ ipcMain.handle('notify', (_e, title, body) => {
   const n = new Notification({ title: String(title), body: String(body || ''), icon: ICON });
   n.on('click', showWindow);
   n.show();
+  return true;
+});
+
+ipcMain.handle('app:tema', (_e, tema) => {
+  if (BARRA_INTEGRADA && win && !win.isDestroyed()) {
+    try { win.setTitleBarOverlay({ ...(CORES_TITULO[tema] || CORES_TITULO.escuro), height: ALTURA_TITULO }); } catch (e) { /* versão sem suporte */ }
+  }
   return true;
 });
 
@@ -255,6 +295,8 @@ function startReceiver() {
 
 /* ---------------- ciclo de vida ---------------- */
 app.whenReady().then(() => {
+  negarPermissoes(session.defaultSession);
+  negarPermissoes(session.fromPartition(PARTITION));
   createWindow();
   createTray();
   startReceiver();

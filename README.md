@@ -18,6 +18,7 @@ Todas as versões ficam na página de [Releases](https://github.com/kauanberagua
 
 - **Quanto falta para passar.** Usa I=1, R=2, B=3, MB=4 e média = soma dos 4 bimestres ÷ 4. Para cada matéria mostra se você já passou, qual menção precisa no próximo bimestre e o resultado com cada menção possível.
 - **Quantas vezes ainda dá para faltar em cada dia da semana**, cruzando o horário com o limite de faltas (25%) de cada matéria, e qual matéria é o limite.
+- **Média geral:** média de todas as matérias em cada bimestre e no ano, série por série, para comparar um ano com o outro.
 - **Diário de classe:** para cada matéria, todas as aulas lançadas (data, conteúdo, professor, aulas e faltas), com a última aula e a última falta. Fica salvo no aparelho e abre mesmo com o NSA fora do ar.
 - **Simulador:** "e se eu faltar 1 quarta e 2 sextas?"
 - **Todas as séries**, inclusive a próxima (matérias, carga horária e limite de faltas antes de começar).
@@ -41,7 +42,7 @@ A média mínima, a regra de faltas e o tema (escuro ou claro) podem ser ajustad
 3. Abra o app, toque em **Entrar no NSA** e faça o login. Quando você entrar, a janela fecha e o app baixa tudo.
 4. O app atualiza sempre que você abre ou volta para ele.
 
-> Se ao instalar uma versão nova aparecer "app não instalado", desinstale a versão antiga e instale de novo. Os dados voltam no próximo login.
+> Se ao instalar por cima aparecer "app não instalado" (acontece uma vez, ao passar de uma versão anterior à 1.4), desinstale a versão antiga e instale de novo. Os dados voltam no próximo login.
 
 ### 💻 Windows
 
@@ -69,6 +70,15 @@ Com a extensão, você faz login no NSA pelo seu navegador de sempre e ela manda
 Enquanto a aba do NSA estiver aberta, a extensão reenvia os dados a cada hora. Clique no ícone da extensão para ver o status ou usar **Enviar agora**.
 
 > Opera GX: se a VPN do navegador estiver ligada, a verificação do NSA pode falhar. Desligue para entrar.
+
+## Segurança e privacidade
+
+- **Só fala com o NSA.** O app e a extensão só acessam `nsaetec.com.br`. Qualquer outro endereço é bloqueado no próprio código.
+- **Sem senha guardada.** O login é feito na página do NSA; o app só usa a sessão aberta, como o navegador faria.
+- **Nada sai do aparelho.** Não existe servidor do app, propaganda, rastreamento ou coleta de dados. A extensão só envia dados para o app no mesmo computador (`127.0.0.1`).
+- **Permissões mínimas.** No Android: internet e notificações. Sem câmera, microfone, contatos, localização ou arquivos, e sem backup dos dados do app.
+- **Página protegida.** A interface bloqueia scripts que não sejam do próprio app, então nenhum texto vindo do NSA consegue executar código.
+- **Código aberto.** Tudo o que o app faz está neste repositório, e os instaladores são gerados pelo GitHub Actions a partir dele (dá para conferir no histórico de builds).
 
 ## Problemas comuns
 

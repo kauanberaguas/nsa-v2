@@ -245,7 +245,42 @@
     }).join(' ');
   }
 
-  const api = { VALOR, NOME, DEFAULTS, valor, mencaoDaMedia, situacaoMencoes, situacaoFaltas, aulasPorDia, faltasPorDia, simular, diferencas, titulo };
+  /**
+   * Desempenho geral: média de todas as menções (I=1, R=2, B=3, MB=4) de todas as matérias,
+   * por bimestre e por série, na ordem 1º bim 1ª série, 2º bim 1ª série, ... 4º bim da última.
+   * Cada menção lançada pesa igual; menções como NA e AE ficam de fora.
+   */
+  function desempenho(boletins, cfg) {
+    const nb = (cfg && cfg.bimestres) || DEFAULTS.bimestres;
+    const media = (vs) => (vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null);
+    const series = Object.keys(boletins || {}).sort().map((modulo) => {
+      const comps = (boletins[modulo] && boletins[modulo].componentes) || [];
+      const bimestres = Array.from({ length: nb }, (_, i) => {
+        const vals = comps.map((c) => valor(c.sinteses && c.sinteses[i])).filter((v) => v != null);
+        const contagem = { MB: 0, B: 0, R: 0, I: 0 };
+        vals.forEach((v) => { contagem[NOME[v]]++; });
+        return { bimestre: i + 1, media: media(vals), n: vals.length, contagem };
+      });
+      const todas = comps.flatMap((c) => (c.sinteses || []).slice(0, nb).map(valor)).filter((v) => v != null);
+      return { modulo, bimestres, media: media(todas), n: todas.length, completo: bimestres.every((b) => b.n > 0) };
+    }).filter((s) => s.n > 0);
+
+    const pontos = [];
+    for (const s of series) {
+      for (const b of s.bimestres) {
+        if (b.media == null) continue;
+        const ant = pontos[pontos.length - 1];
+        const p = { modulo: s.modulo, bimestre: b.bimestre, media: b.media, delta: ant ? b.media - ant.media : null };
+        pontos.push(p);
+        b.delta = p.delta;
+      }
+    }
+    series.forEach((s, i) => { s.delta = i > 0 ? s.media - series[i - 1].media : null; });
+    const ord = pontos.slice().sort((a, b) => b.media - a.media);
+    return { series, pontos, melhor: ord[0] || null, pior: ord[ord.length - 1] || null };
+  }
+
+  const api = { VALOR, NOME, DEFAULTS, valor, mencaoDaMedia, situacaoMencoes, desempenho, situacaoFaltas, aulasPorDia, faltasPorDia, simular, diferencas, titulo };
   root.NSACalc = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
