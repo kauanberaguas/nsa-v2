@@ -1,9 +1,9 @@
 {
   "appId": "br.kauan.minhasnotas",
-  "appName": "Minhas Notas",
+  "appName": "Boletim de Bolso",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#0e1118"
+    "backgroundColor": "#111214"
   },
   "plugins": {
     "CapacitorCookies": {

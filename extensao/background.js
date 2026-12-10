@@ -1,5 +1,5 @@
 /*
- * background.js — entrega ao app Minhas Notas (no seu computador) os dados que a
+ * background.js — entrega ao app Boletim de Bolso (no seu computador) os dados que a
  * aba do NSA leu. O app escuta só em 127.0.0.1:47811, ou seja, nada sai do seu PC.
  */
 const APP = 'http://127.0.0.1:47811';
@@ -25,7 +25,7 @@ async function enviarAoApp(pacote) {
     if (!r.ok || !j.ok) return { ok: false, erro: j.erro || 'O app recusou os dados (' + r.status + ')' };
     return { ok: true };
   } catch (e) {
-    return { ok: false, erro: 'O app Minhas Notas não está aberto neste computador.' };
+    return { ok: false, erro: 'O app Boletim de Bolso não está aberto neste computador.' };
   }
 }
 

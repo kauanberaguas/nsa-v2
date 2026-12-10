@@ -1,7 +1,7 @@
 /*
  * content.js — roda nas páginas do NSA depois que você entrou (endereços com /alunos/).
  * Usa a sua própria sessão do navegador para ler boletim, faltas e horário, com o mesmo
- * código do app, e manda o resultado para o app Minhas Notas do seu computador.
+ * código do app, e manda o resultado para o app Boletim de Bolso do seu computador.
  * Repete a cada hora enquanto alguma aba do NSA estiver aberta.
  */
 (function () {

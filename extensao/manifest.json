@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Minhas Notas - Conector NSA",
-  "short_name": "Minhas Notas",
-  "version": "1.4.0",
-  "description": "Envia suas menções, faltas e horário do NSA (ETEC) para o app Minhas Notas do seu computador. Você faz o login normalmente no navegador.",
+  "name": "Boletim de Bolso - Conector NSA",
+  "short_name": "Boletim de Bolso",
+  "version": "1.5.0",
+  "description": "Envia suas menções, faltas e horário do NSA (ETEC) para o app Boletim de Bolso do seu computador. Você faz o login normalmente no navegador.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -38,7 +38,7 @@
     }
   ],
   "action": {
-    "default_title": "Minhas Notas",
+    "default_title": "Boletim de Bolso",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

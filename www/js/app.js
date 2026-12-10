@@ -1,5 +1,5 @@
 /*
- * app.js — interface do "Minhas Notas".
+ * app.js — interface do "Boletim de Bolso".
  * Plataformas: Windows (Electron, window.NSABridge vem do preload), Android (bridge-android.js)
  * ou navegador comum (só mostra dados já salvos; usado nas prévias).
  */
@@ -124,7 +124,7 @@
         S.session = 'expired';
         if (afterLogin) toast('Não consegui acessar as páginas depois do login. Tente entrar de novo.');
         else if (!S.notifiedExpired && !manual && S.cfg.notificar && S.data) {
-          bridge.notify('Sessão do NSA expirou', 'Abra o Minhas Notas e entre de novo para continuar atualizando.');
+          bridge.notify('Sessão do NSA expirou', 'Abra o Boletim de Bolso e entre de novo para continuar atualizando.');
         }
         S.notifiedExpired = true;
       } else {
@@ -240,7 +240,7 @@
     const podeLogar = bridge.canLogin;
     return `
       <div class="empty">
-        <div class="logo"><svg viewBox="0 0 32 32"><rect x="3" y="5" width="26" height="22" rx="5" fill="currentColor" opacity=".18"/><path d="M9 20l4.5-6 3.5 4 3-3.5L25 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="logo"><svg viewBox="0 0 32 32"><g transform="rotate(-9 16 13)"><rect x="10.5" y="4" width="11" height="13.5" rx="1.6" fill="var(--text)"/><rect x="12.3" y="6.3" width="6.6" height="1.5" rx=".75" fill="var(--surface)"/><rect x="12.3" y="9" width="4.6" height="1.5" rx=".75" fill="var(--surface)"/></g><path d="M7 15.5h18v7.2c0 .8-.4 1.4-1.1 1.7l-6.8 3.1a2.6 2.6 0 0 1-2.2 0l-6.8-3.1C7.4 24.1 7 23.5 7 22.7z" fill="var(--surface)" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 18.3h12" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-dasharray="1.6 1.4" opacity=".8"/></svg></div>
         <h1>Suas notas e faltas, mesmo com o NSA fora do ar</h1>
         <p>Entre uma vez no NSA por aqui. O app guarda tudo neste aparelho e calcula quanto falta para passar e quantas vezes você ainda pode faltar.</p>
         <div class="actions">
@@ -707,7 +707,7 @@
           </div>
         </div>
         ${bridge.platform === 'electron' ? `<div class="form-row">
-          <div class="lbl"><b>Extensão do navegador</b><span>Para quando o login por aqui falhar na verificação de segurança. Instale a extensão "Minhas Notas" no Chrome ou Opera (arquivo da página de Releases no GitHub), entre no NSA pelo navegador e deixe este app aberto: os dados chegam aqui sozinhos e são reenviados a cada hora enquanto a aba do NSA estiver aberta.</span></div>
+          <div class="lbl"><b>Extensão do navegador</b><span>Para quando o login por aqui falhar na verificação de segurança. Instale a extensão "Boletim de Bolso" no Chrome ou Opera (arquivo da página de Releases no GitHub), entre no NSA pelo navegador e deixe este app aberto: os dados chegam aqui sozinhos e são reenviados a cada hora enquanto a aba do NSA estiver aberta.</span></div>
           <span class="muted small">${S.data && S.data.viaExtensao ? 'Recebendo dados da extensão.' : 'Nenhum dado recebido ainda.'}</span>
         </div>` : ''}
       </div>
@@ -763,7 +763,7 @@
           <div class="lbl"><b>Apagar dados salvos</b><span>Remove boletim, faltas, horário e novidades deste aparelho.</span></div>
           <button class="btn btn-danger btn-sm" data-action="wipe">Apagar</button>
         </div>
-        <div class="form-row"><div class="lbl"><span>Minhas Notas 1.4 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
+        <div class="form-row"><div class="lbl"><span>Boletim de Bolso 1.5 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
       </div>`;
   }
 

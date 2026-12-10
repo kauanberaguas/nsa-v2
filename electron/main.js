@@ -39,6 +39,13 @@ let tray = null;
 let quitting = false;
 let avisouBandeja = false;
 
+// O app se chamava "Minhas Notas": continua usando a pasta de dados antiga, se ela existir,
+// para ninguém perder os dados salvos nem precisar entrar de novo.
+{
+  const pastaAntiga = path.join(app.getPath('appData'), 'Minhas Notas');
+  if (fs.existsSync(pastaAntiga) && !fs.existsSync(app.getPath('userData'))) app.setPath('userData', pastaAntiga);
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -71,7 +78,7 @@ function negarPermissoes(ses) {
 function nsaSession() {
   const ses = session.fromPartition(PARTITION);
   // user-agent de Chrome comum (sem "Electron"), igual ao navegador
-  const ua = ses.getUserAgent().replace(/\s?Electron\/\S+/, '').replace(/\s?minhas-notas\/\S+/i, '');
+  const ua = ses.getUserAgent().replace(/\s?Electron\/\S+/, '').replace(/\s?(minhas-notas|boletim-de-bolso)\/\S+/i, '');
   ses.setUserAgent(ua);
   return ses;
 }
@@ -87,7 +94,7 @@ function createWindow() {
     minHeight: 560,
     show: !START_HIDDEN,
     backgroundColor: tema === 'claro' ? '#f3f2ee' : '#111214',
-    title: 'Minhas Notas',
+    title: 'Boletim de Bolso',
     icon: ICON,
     autoHideMenuBar: true,
     webPreferences: {
@@ -116,7 +123,7 @@ function createWindow() {
     win.hide();
     if (!avisouBandeja && Notification.isSupported()) {
       avisouBandeja = true;
-      new Notification({ title: 'Minhas Notas continua aberto', body: 'Ele fica na bandeja e atualiza sozinho. Para fechar de vez, clique com o botão direito no ícone e escolha Sair.', icon: ICON }).show();
+      new Notification({ title: 'Boletim de Bolso continua aberto', body: 'Ele fica na bandeja e atualiza sozinho. Para fechar de vez, clique com o botão direito no ícone e escolha Sair.', icon: ICON }).show();
     }
   });
 }
@@ -131,7 +138,7 @@ function showWindow() {
 function createTray() {
   const img = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
   tray = new Tray(img);
-  tray.setToolTip('Minhas Notas');
+  tray.setToolTip('Boletim de Bolso');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir', click: showWindow },
     { label: 'Atualizar agora', click: () => win && win.webContents.send('sync-now') },
@@ -258,7 +265,7 @@ function startReceiver() {
       res.writeHead(status, h);
       res.end(JSON.stringify(obj));
     };
-    if (!origem) return responder(403, { ok: false, erro: 'Só aceito pedidos da extensão Minhas Notas.' });
+    if (!origem) return responder(403, { ok: false, erro: 'Só aceito pedidos da extensão Boletim de Bolso.' });
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': origem,
@@ -267,7 +274,7 @@ function startReceiver() {
       });
       return res.end();
     }
-    if (req.method === 'POST' && req.url === '/ping') return responder(200, { ok: true, app: 'minhas-notas', versao: app.getVersion() });
+    if (req.method === 'POST' && req.url === '/ping') return responder(200, { ok: true, app: 'boletim-de-bolso', versao: app.getVersion() });
     if (req.method !== 'POST' || req.url !== '/dados') return responder(404, { ok: false, erro: 'Caminho desconhecido' });
     if (!/application\/json/i.test(String(req.headers['content-type'] || ''))) return responder(415, { ok: false, erro: 'Formato inválido' });
 

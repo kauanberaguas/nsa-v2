@@ -1,4 +1,4 @@
-# Minhas Notas
+# Boletim de Bolso
 
 App para **Android** e **Windows** que pega suas **menções, faltas e horário do NSA** (nsaetec.com.br), guarda tudo no seu aparelho e faz as contas que o NSA não faz.
 
@@ -8,9 +8,9 @@ App para **Android** e **Windows** que pega suas **menções, faltas e horário 
 
 | Aparelho | Arquivo |
 |---|---|
-| 📱 Android | [MinhasNotas-Android.apk](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/MinhasNotas-Android.apk) |
-| 💻 Windows | [MinhasNotas-Windows.exe](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/MinhasNotas-Windows.exe) |
-| 🧩 Extensão (Chrome, Opera, Edge) | [MinhasNotas-Extensao.zip](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/MinhasNotas-Extensao.zip) |
+| 📱 Android | [BoletimDeBolso-Android.apk](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/BoletimDeBolso-Android.apk) |
+| 💻 Windows | [BoletimDeBolso-Windows.exe](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/BoletimDeBolso-Windows.exe) |
+| 🧩 Extensão (Chrome, Opera, Edge) | [BoletimDeBolso-Extensao.zip](https://github.com/kauanberaguas/nsa-v2/releases/latest/download/BoletimDeBolso-Extensao.zip) |
 
 Todas as versões ficam na página de [Releases](https://github.com/kauanberaguas/nsa-v2/releases).
 
@@ -37,16 +37,16 @@ A média mínima, a regra de faltas e o tema (escuro ou claro) podem ser ajustad
 
 ### 📱 Android
 
-1. Baixe o `MinhasNotas-Android.apk` pelo celular e abra.
+1. Baixe o `BoletimDeBolso-Android.apk` pelo celular e abra.
 2. Se pedir, permita **instalar apps desta fonte**.
 3. Abra o app, toque em **Entrar no NSA** e faça o login. Quando você entrar, a janela fecha e o app baixa tudo.
 4. O app atualiza sempre que você abre ou volta para ele.
 
-> Se ao instalar por cima aparecer "app não instalado" (acontece uma vez, ao passar de uma versão anterior à 1.4), desinstale a versão antiga e instale de novo. Os dados voltam no próximo login.
+> Se ao instalar por cima aparecer "app não instalado" (acontece uma vez, ao passar de uma versão anterior), desinstale a versão antiga e instale de novo. Os dados voltam no próximo login.
 
 ### 💻 Windows
 
-1. Baixe e abra o `MinhasNotas-Windows.exe`.
+1. Baixe e abra o `BoletimDeBolso-Windows.exe`.
 2. Se aparecer **"O Windows protegeu o computador"**, clique em **Mais informações → Executar assim mesmo** (o app não tem assinatura paga).
 3. Abra o app e clique em **Entrar no NSA**.
 4. O app fica na bandeja do sistema (perto do relógio) e atualiza sozinho a cada hora.
@@ -57,14 +57,14 @@ A média mínima, a regra de faltas e o tema (escuro ou claro) podem ser ajustad
 
 Com a extensão, você faz login no NSA pelo seu navegador de sempre e ela manda os dados para o app do Windows.
 
-1. Baixe o `MinhasNotas-Extensao.zip` e extraia (botão direito → **Extrair tudo**).
+1. Baixe o `BoletimDeBolso-Extensao.zip` e extraia (botão direito → **Extrair tudo**).
 2. Abra a página de extensões do navegador:
    - Chrome: `chrome://extensions`
    - Opera / Opera GX: `opera://extensions`
    - Edge: `edge://extensions`
 3. Ligue o **Modo do desenvolvedor**.
-4. Clique em **Carregar sem compactação** e escolha a pasta `MinhasNotas-Extensao` que você extraiu. Não apague essa pasta depois.
-5. Deixe o app **Minhas Notas** aberto no Windows.
+4. Clique em **Carregar sem compactação** e escolha a pasta `BoletimDeBolso-Extensao` que você extraiu. Não apague essa pasta depois.
+5. Deixe o app **Boletim de Bolso** aberto no Windows.
 6. Entre no NSA pelo navegador. Em alguns segundos os dados aparecem no app, com o aviso "Via extensão".
 
 Enquanto a aba do NSA estiver aberta, a extensão reenvia os dados a cada hora. Clique no ícone da extensão para ver o status ou usar **Enviar agora**.
@@ -85,7 +85,7 @@ Enquanto a aba do NSA estiver aberta, a extensão reenvia os dados a cada hora. 
 | Problema | O que fazer |
 |---|---|
 | "Sessão expirada" | O NSA encerra a sessão depois de um tempo. Entre de novo. |
-| Extensão mostra "App no computador: fechado" | Abra o Minhas Notas no Windows (ele pode estar só na bandeja). |
+| Extensão mostra "App no computador: fechado" | Abra o Boletim de Bolso no Windows (ele pode estar só na bandeja). |
 | Extensão mostra "falta entrar" | Faça o login no NSA pelo navegador. |
 | Alguma tela vazia ou com dados estranhos | O NSA pode ter mudado. Abra uma [issue](https://github.com/kauanberaguas/nsa-v2/issues) contando o que aconteceu. |
 | Seu curso usa notas em número, não menções | Por enquanto o app foi feito para cursos com menções (I, R, B, MB). |

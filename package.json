@@ -1,7 +1,7 @@
 {
-  "name": "minhas-notas",
-  "productName": "Minhas Notas",
-  "version": "1.4.0",
+  "name": "boletim-de-bolso",
+  "productName": "Boletim de Bolso",
+  "version": "1.5.0",
   "description": "Notas, menções e faltas do NSA (ETEC) salvas no seu aparelho, com cálculos de média e de faltas.",
   "author": "Kauan Beraguas",
   "license": "MIT",
@@ -28,7 +28,7 @@
   },
   "build": {
     "appId": "br.kauan.minhasnotas",
-    "productName": "Minhas Notas",
+    "productName": "Boletim de Bolso",
     "directories": {
       "output": "dist"
     },
@@ -49,8 +49,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Minhas Notas",
-      "artifactName": "MinhasNotas-Windows.${ext}"
+      "shortcutName": "Boletim de Bolso",
+      "artifactName": "BoletimDeBolso-Windows.${ext}"
     }
   }
 }
