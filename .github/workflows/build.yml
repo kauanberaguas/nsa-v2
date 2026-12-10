@@ -1,7 +1,7 @@
 name: Gerar instaladores
 
 # Roda quando você manda código para o GitHub ou clica em "Run workflow".
-# Para publicar uma versão em "Releases", crie uma tag: git tag v1.0.0 && git push --tags
+# Para publicar uma versão em "Releases", crie uma release com uma tag nova (v1.1.0, v1.2.0...).
 on:
   push:
     branches: [main]
@@ -21,19 +21,14 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Gerar instalador e versão portátil
+      - name: Gerar instalador
         run: npx electron-builder --win --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
-          name: MinhasNotas-Windows
-          path: dist/*.exe
-      - name: Publicar na Release (só em tags)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*.exe
+          name: windows
+          path: dist/MinhasNotas-Windows.exe
 
   android:
     name: Android (.apk)
@@ -67,12 +62,71 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Renomear APK
+        run: mv android/app/build/outputs/apk/debug/app-debug.apk MinhasNotas-Android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: MinhasNotas-Android
-          path: android/app/build/outputs/apk/debug/*.apk
-      - name: Publicar na Release (só em tags)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+          name: android
+          path: MinhasNotas-Android.apk
+
+  extensao:
+    name: Extensão do navegador (.zip)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar a extensão
+        run: |
+          mkdir -p extensao/lib
+          cp www/js/parser.js www/js/nsa-client.js extensao/lib/
+          mkdir -p pacote
+          cp -r extensao pacote/MinhasNotas-Extensao
+          cd pacote && zip -r ../MinhasNotas-Extensao.zip MinhasNotas-Extensao
+      - uses: actions/upload-artifact@v4
         with:
-          files: android/app/build/outputs/apk/debug/*.apk
+          name: extensao
+          path: MinhasNotas-Extensao.zip
+
+  release:
+    name: Publicar na Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, android, extensao]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arquivos
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: arquivos/*
+          body: |
+            ## Qual arquivo baixar
+
+            | Arquivo | Para |
+            |---|---|
+            | **MinhasNotas-Android.apk** | Celular Android |
+            | **MinhasNotas-Windows.exe** | Computador com Windows (instalador) |
+            | **MinhasNotas-Extensao.zip** | Extensão para Chrome, Opera ou Edge (use junto com o app do Windows) |
+
+            Ignore os arquivos "Source code": são só o código-fonte.
+
+            ### Android
+            1. Baixe o `MinhasNotas-Android.apk` pelo celular e abra.
+            2. Se pedir, permita instalar apps desta fonte.
+            3. Abra o app, toque em **Entrar no NSA** e faça o login normalmente.
+            4. Se ao atualizar aparecer "app não instalado", desinstale a versão antiga e instale de novo.
+
+            ### Windows
+            1. Baixe e abra o `MinhasNotas-Windows.exe`.
+            2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
+            3. Abra o app e clique em **Entrar no NSA**.
+            4. Se a verificação de segurança do NSA der erro na janela do app, use a extensão abaixo.
+
+            ### Extensão (Chrome, Opera, Opera GX, Edge)
+            1. Baixe o `MinhasNotas-Extensao.zip` e extraia (botão direito → Extrair tudo).
+            2. Abra `chrome://extensions` (no Opera: `opera://extensions`, no Edge: `edge://extensions`).
+            3. Ligue o **Modo do desenvolvedor**.
+            4. Clique em **Carregar sem compactação** e escolha a pasta `MinhasNotas-Extensao` extraída.
+            5. Deixe o app do Windows aberto, entre no NSA pelo navegador e pronto: os dados chegam no app sozinhos e são reenviados a cada hora enquanto a aba do NSA estiver aberta.
+
+            Projeto não oficial, sem vínculo com o Centro Paula Souza ou com o NSA. O login é feito no próprio site da escola e a senha não é guardada.
