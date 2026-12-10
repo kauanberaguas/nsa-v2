@@ -1,0 +1,16 @@
+{
+  "appId": "br.kauan.minhasnotas",
+  "appName": "Minhas Notas",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0e1118"
+  },
+  "plugins": {
+    "CapacitorCookies": {
+      "enabled": true
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    }
+  }
+}

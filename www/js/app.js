@@ -1,0 +1,640 @@
+/*
+ * app.js — interface do "Minhas Notas".
+ * Plataformas: Windows (Electron, window.NSABridge vem do preload), Android (bridge-android.js)
+ * ou navegador comum (modo offline: só importa páginas salvas).
+ */
+(function () {
+  'use strict';
+  const C = window.NSACalc;
+  const Client = window.NSAClient;
+
+  /* ---------------- utilidades ---------------- */
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const T = C.titulo;
+  const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d, minimumFractionDigits: 0 }));
+  const fmt2 = (n) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const DIA = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+  const DIA_CURTO = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+  const DIA_PLURAL = ['', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'];
+  const nomeSerie = (m) => String(m || '').replace(/(\d+)\s*S[EÉ]RIE/i, '$1ª série').replace(/^./, (c) => c.toUpperCase());
+  const hojeDia = () => { const d = new Date().getDay(); return d === 0 ? 7 : d; }; // 1=seg..7=dom
+
+  function relTime(ts) {
+    if (!ts) return 'nunca';
+    const s = Math.round((Date.now() - ts) / 1000);
+    if (s < 60) return 'agora mesmo';
+    const m = Math.round(s / 60);
+    if (m < 60) return `há ${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `há ${h} h`;
+    return new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  /* ---------------- ponte com a plataforma ---------------- */
+  function webBridge() {
+    const mem = {};
+    return {
+      platform: 'web', canLogin: false, canBackground: false,
+      storage: {
+        async get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : (mem[k] ?? null); } catch (e) { return mem[k] ?? null; } },
+        async set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem storage */ } },
+      },
+      async notify() {}, async logout() {},
+    };
+  }
+  const bridge = window.NSABridge || webBridge();
+
+  const DEFAULT_CFG = { ...C.DEFAULTS, intervalo: 60, origin: 'https://nsaetec.com.br', notificar: true, autostart: false };
+
+  const S = {
+    data: null, cfg: { ...DEFAULT_CFG }, log: [],
+    session: 'unknown', // unknown | ok | expired | offline
+    syncing: false, lastError: null, tab: 'inicio', sim: {}, dia: hojeDia(), notifiedExpired: false, serie: null,
+  };
+
+  async function persist() {
+    await bridge.storage.set('nsa:data', S.data);
+    await bridge.storage.set('nsa:cfg', S.cfg);
+    await bridge.storage.set('nsa:log', S.log);
+  }
+
+  /* ---------------- sincronização ---------------- */
+  async function sync({ manual = false, force = false, afterLogin = false } = {}) {
+    if (S.syncing) return;
+    if (!bridge.http) {
+      if (manual) toast('Neste modo dá para importar as páginas salvas do NSA (aba Ajustes).');
+      return;
+    }
+    if (S.session === 'expired' && !manual && !force) return; // não insiste sem login
+    if (S.session === 'expired' && manual && !afterLogin) return login();
+
+    S.syncing = true; renderChrome();
+    try {
+      const novo = await Client.fetchAll(bridge, S.cfg.origin, S.data);
+      if (!novo.horario && S.data && S.data.horario) novo.horario = S.data.horario;
+      const changes = C.diferencas(S.data, novo);
+      S.data = { ...novo, syncedAt: Date.now() };
+      S.session = 'ok'; S.lastError = null; S.notifiedExpired = false;
+      if (changes.length) {
+        S.log = [...changes.map((c) => ({ ...c, em: Date.now() })), ...S.log].slice(0, 80);
+        if (S.cfg.notificar && !manual) {
+          bridge.notify(changes.length === 1 ? 'Novidade no NSA' : `${changes.length} novidades no NSA`, changes.slice(0, 4).map((c) => c.texto).join('\n'));
+        }
+      }
+      S.cfg.jaEntrou = true;
+      await persist();
+      if (manual) toast(changes.length ? `${changes.length} novidade(s) desde a última vez` : 'Dados atualizados');
+    } catch (e) {
+      if (e && e.code === 'SESSION') {
+        S.session = 'expired';
+        if (afterLogin) toast('Não consegui acessar as páginas depois do login. Tente entrar de novo.');
+        else if (!S.notifiedExpired && !manual && S.cfg.notificar && S.data) {
+          bridge.notify('Sessão do NSA expirou', 'Abra o Minhas Notas e entre de novo para continuar atualizando.');
+        }
+        S.notifiedExpired = true;
+      } else {
+        S.session = S.cfg.jaEntrou ? 'offline' : 'unknown';
+        S.lastError = (e && e.message) || String(e);
+        if (manual) toast('Não consegui falar com o NSA. Mostrando os dados salvos.');
+      }
+    } finally {
+      S.syncing = false;
+      render();
+    }
+  }
+
+  async function login() {
+    if (!bridge.canLogin) {
+      toast('O login direto funciona no app de Windows/Android. Aqui, use "Importar páginas salvas".');
+      return;
+    }
+    toast('Faça o login na janela do NSA. Quando você entrar, eu continuo daqui.');
+    const r = await bridge.login(S.cfg.origin);
+    if (!r || !r.ok) { toast(r && r.error ? 'Erro ao abrir o NSA: ' + r.error : 'Login cancelado'); return; }
+    if (r.origin) S.cfg.origin = r.origin;
+    S.session = 'ok';
+    await persist();
+    await sync({ manual: true, afterLogin: true });
+  }
+
+  async function logout() {
+    await bridge.logout();
+    S.session = 'unknown';
+    toast('Você saiu do NSA neste app. Os dados salvos continuam aqui.');
+    render();
+  }
+
+  let timer = null;
+  function schedule() {
+    clearInterval(timer);
+    const min = Math.max(15, Number(S.cfg.intervalo) || 60);
+    timer = setInterval(() => {
+      if (S.session === 'ok' || S.session === 'offline') sync({});
+    }, min * 60000);
+  }
+
+  /* ---------------- importar páginas salvas ---------------- */
+  async function importFiles(files) {
+    const got = [];
+    const novo = { boletim: S.data?.boletim || null, boletins: { ...(S.data?.boletins || {}) }, faltas: S.data?.faltas || null, horario: S.data?.horario || null };
+    for (const f of files) {
+      const html = await f.text();
+      const r = Client.importHtml(html);
+      if (!r.tipo) continue;
+      if (r.tipo === 'boletim' || r.tipo === 'boletimOutro') {
+        if (r.dados.modulo) novo.boletins[r.dados.modulo] = r.dados;
+        if (r.tipo === 'boletim') novo.boletim = r.dados;
+        got.push('boletim ' + (r.dados.modulo || '').toLowerCase());
+      } else { novo[r.tipo] = r.dados; got.push(r.tipo === 'faltas' ? 'faltas' : 'horário'); }
+    }
+    if (!got.length) { toast('Não reconheci esses arquivos. Salve as páginas Boletim, Aulas e Faltas e Horário do NSA.'); return; }
+    const changes = C.diferencas(S.data, novo);
+    S.data = { ...novo, syncedAt: Date.now(), importado: true };
+    if (changes.length) S.log = [...changes.map((c) => ({ ...c, em: Date.now() })), ...S.log].slice(0, 80);
+    await persist();
+    toast('Importado: ' + got.join(', '));
+    render();
+  }
+
+  /* ---------------- render: moldura ---------------- */
+  function renderChrome() {
+    const pill = $('#sessionPill');
+    const map = {
+      ok: ['ok', 'Conectado'], expired: ['warn', 'Sessão expirada'], offline: ['bad', 'NSA fora do ar'], unknown: ['', bridge.canLogin ? 'Desconectado' : 'Modo offline'],
+    };
+    let [cls, label] = map[S.session] || map.unknown;
+    if (S.syncing) { cls = 'ok busy'; label = 'Atualizando…'; }
+    pill.className = 'pill ' + cls;
+    pill.textContent = label;
+
+    const btn = $('#btnSync');
+    btn.classList.toggle('spin', S.syncing);
+    btn.disabled = S.syncing;
+
+    const b = S.data?.boletim || S.data?.faltas;
+    $('#who').textContent = b && b.aluno
+      ? `${b.aluno.split(' ')[0]} · ${b.modulo ? nomeSerie(b.modulo) + ' · ' : ''}atualizado ${relTime(S.data.syncedAt)}`
+      : 'NSA · ETEC';
+
+    const banner = $('#banner');
+    banner.className = 'banner hidden';
+    if (S.data && S.session === 'expired') {
+      banner.className = 'banner';
+      banner.innerHTML = `<span>Sua sessão no NSA expirou. Você está vendo os dados salvos ${esc(relTime(S.data.syncedAt))}.</span><button class="btn btn-sm" data-action="login">Entrar de novo</button>`;
+    } else if (S.data && S.session === 'offline') {
+      banner.className = 'banner bad';
+      banner.innerHTML = `<span>Não consegui falar com o NSA (o site pode estar fora do ar). Mostrando os dados salvos ${esc(relTime(S.data.syncedAt))}.</span><button class="btn btn-sm btn-ghost" data-action="sync">Tentar de novo</button>`;
+    }
+
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === S.tab));
+  }
+
+  function render() {
+    renderChrome();
+    const v = $('#view');
+    if (!S.data && S.tab !== 'ajustes') { v.innerHTML = viewEmpty(); return; }
+    const views = { inicio: viewInicio, mencoes: viewMencoes, faltas: viewFaltas, horario: viewHorario, ajustes: viewAjustes };
+    v.innerHTML = (views[S.tab] || viewInicio)();
+  }
+
+  /* ---------------- telas ---------------- */
+  function viewEmpty() {
+    const podeLogar = bridge.canLogin;
+    return `
+      <div class="empty">
+        <div class="logo"><svg viewBox="0 0 32 32"><rect x="3" y="5" width="26" height="22" rx="5" fill="currentColor" opacity=".18"/><path d="M9 20l4.5-6 3.5 4 3-3.5L25 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h1>Suas notas e faltas, mesmo com o NSA fora do ar</h1>
+        <p>Entre uma vez no NSA por aqui. O app guarda tudo neste aparelho e calcula quanto falta para passar e quantas vezes você ainda pode faltar.</p>
+        <div class="actions">
+          ${podeLogar ? '<button class="btn" data-action="login">Entrar no NSA</button>' : ''}
+          <button class="btn btn-ghost" data-action="import">Importar páginas salvas</button>
+        </div>
+        <ol class="steps">
+          ${podeLogar ? `<li>Clique em <b>Entrar no NSA</b>. Abre a página normal do NSA.</li>
+          <li>Faça o login como sempre (código da Etec, RM, senha e o "Não sou um robô").</li>
+          <li>Pronto: o app detecta que você entrou, baixa boletim, faltas e horário e guarda tudo.</li>
+          <li>Sua senha não é salva pelo app.</li>` : `<li>No NSA, abra <b>Boletim</b>, <b>Aulas e Faltas</b> e <b>Horário</b>.</li>
+          <li>Em cada uma, aperte <b>Ctrl+S</b> e salve como "Página da Web, somente HTML".</li>
+          <li>Clique em <b>Importar páginas salvas</b> e escolha os três arquivos.</li>`}
+        </ol>
+      </div>`;
+  }
+
+  function resumoMencoes() {
+    const comps = S.data?.boletim?.componentes || [];
+    return comps.map((c) => ({ c, s: C.situacaoMencoes(c, S.cfg) }));
+  }
+
+  function resumoFaltas() {
+    const comps = S.data?.faltas?.componentes || [];
+    return comps.map((c) => ({ c, s: C.situacaoFaltas(c) }));
+  }
+
+  function proximoDiaLetivo() {
+    const dias = C.faltasPorDia(S.data?.faltas, S.data?.horario, S.cfg).dias;
+    if (!dias.length) return null;
+    const hoje = hojeDia();
+    const agora = new Date().getHours();
+    // depois das 18h, mostra o próximo dia
+    for (let i = agora >= 18 ? 1 : 0; i < 8; i++) {
+      const d = ((hoje - 1 + i) % 7) + 1;
+      const found = dias.find((x) => x.diaSemana === d);
+      if (found) return { ...found, quando: i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : DIA[d] };
+    }
+    return null;
+  }
+
+  function viewInicio() {
+    const f = S.data?.faltas;
+    const t = f?.totais || {};
+    const freq = t.freqTotal;
+    const restam = t.permitidas != null && t.faltas != null ? t.permitidas - t.faltas : null;
+    const usado = t.permitidas ? Math.min(100, (t.faltas / t.permitidas) * 100) : 0;
+    const meterCls = usado > 90 ? 'bad' : usado > 70 ? 'warn' : '';
+
+    const men = resumoMencoes();
+    const ok = men.filter((x) => ['garantido', 'aprovado', 'dispensado'].includes(x.s.status)).length;
+    const precisa = men.filter((x) => x.s.status === 'precisa');
+    const ruim = men.filter((x) => ['impossivel', 'reprovado'].includes(x.s.status));
+
+    const prox = proximoDiaLetivo();
+
+    const alerts = [];
+    for (const { c, s } of resumoFaltas()) {
+      if (s.status === 'estourou') {
+        alerts.push(['bad', `<b>${esc(T(c.nome))}</b>: ${c.faltas} faltas de ${c.permitidas} permitidas (frequência ${fmt(c.freqTotal)}%)${s.encerrado ? '. As aulas do ano já acabaram nessa matéria.' : '. Evite faltar nessa matéria.'}`]);
+      } else if (s.status === 'atencao' && !s.encerrado && (s.aulasRestantes == null || s.restantes < s.aulasRestantes)) {
+        alerts.push(['warn', `<b>${esc(T(c.nome))}</b>: só pode faltar mais ${s.restantes} aula${s.restantes === 1 ? '' : 's'}.`]);
+      }
+    }
+    for (const { c, s } of ruim) alerts.push(['bad', `<b>${esc(T(c.nome))}</b>: ${s.status === 'impossivel' ? 'mesmo com MB não chega na média mínima' : 'média abaixo do mínimo'}.`]);
+    for (const { c, s } of precisa) alerts.push(['warn', `<b>${esc(T(c.nome))}</b>: precisa de pelo menos <b>${s.faltam === 1 ? s.precisaMencao : fmt2(s.precisaMedia) + ' de média'}</b> ${s.faltam === 1 ? 'no último bimestre' : `nos ${s.faltam} bimestres que faltam`}.`]);
+
+    const novidades = S.log.slice(0, 8);
+
+    let proxHtml = '<p class="muted">Sem horário salvo.</p>';
+    if (prox) {
+      const n = prox.escolhido;
+      let det = '';
+      if (prox.semAulas) det = 'Nenhuma matéria desse dia tem aulas restantes.';
+      else if (prox.todas && !prox.estourados.length) det = 'As matérias desse dia já estão fechando a carga horária.';
+      else if (S.cfg.regraFrequencia === 'total') det = `Cada ${DIA[prox.diaSemana].toLowerCase()} custa ${prox.custoDia} aulas.`;
+      else if (prox.limitante) det = `Quem limita: ${esc(T(prox.limitante.nome))} (restam ${Math.max(0, prox.limitante.restantes)} faltas, ${prox.limitante.aulasNoDia} aula${prox.limitante.aulasNoDia > 1 ? 's' : ''} no dia).`;
+      proxHtml = `
+        <div class="big ${prox.todas || n > 1 ? 'ok-t' : n === 0 ? 'bad-t' : 'warn-t'}">${prox.semAulas ? '—' : prox.todas && !prox.estourados.length ? 'Pode faltar' : n == null ? '?' : n === 0 ? 'Não falte' : `${n}×`}</div>
+        <div>${prox.semAulas ? '' : prox.todas && !prox.estourados.length ? 'Faltar não passa do limite em nenhuma matéria do dia.' : n === 0 ? `Faltar ${prox.quando === 'Hoje' || prox.quando === 'Amanhã' ? prox.quando.toLowerCase() : 'na ' + DIA[prox.diaSemana].toLowerCase()} passa do limite.` : `Ainda dá para faltar ${n} ${n === 1 ? DIA[prox.diaSemana].toLowerCase() : DIA_PLURAL[prox.diaSemana]}.`}</div>
+        <p class="muted small">${det}</p>`;
+    }
+
+    return `
+      <div class="hero">
+        <div class="card main">
+          <h3>Frequência da série</h3>
+          <div class="big">${fmt(freq)}%</div>
+          <div>${t.faltas ?? '—'} faltas de ${t.permitidas ?? '—'} permitidas · <b class="${restam != null && restam < 20 ? 'warn-t' : 'ok-t'}">restam ${restam ?? '—'}</b></div>
+          <div class="meter ${meterCls}"><span style="width:${usado.toFixed(1)}%"></span></div>
+          <p class="muted small">Freq. atual (aulas dadas até hoje): ${fmt(t.freqAtual)}% · mínimo 75%</p>
+        </div>
+        <div class="card">
+          <h3>${prox ? `${esc(prox.quando)} · ${DIA[prox.diaSemana]}` : 'Próximo dia'}</h3>
+          ${proxHtml}
+        </div>
+      </div>
+
+      <div class="grid cols-3" style="margin-top:14px">
+        <div class="card"><h3>Menções</h3><div class="big ok-t">${ok}<span class="muted" style="font-size:18px"> / ${men.length}</span></div><div class="muted small">matérias já garantidas (média ≥ ${fmt(S.cfg.mediaMinima)})</div></div>
+        <div class="card"><h3>Precisam de atenção</h3><div class="big ${precisa.length || ruim.length ? 'warn-t' : 'ok-t'}">${precisa.length + ruim.length}</div><div class="muted small">matérias que ainda dependem do último bimestre</div></div>
+        <div class="card"><h3>Atualização</h3><div class="big" style="font-size:22px;margin-top:10px">${esc(relTime(S.data.syncedAt))}</div><div class="muted small">${S.data.importado ? 'importado de páginas salvas' : bridge.canBackground ? `atualiza sozinho a cada ${S.cfg.intervalo} min` : 'atualiza quando você abre o app'}</div></div>
+      </div>
+
+      <div class="section-title"><h2>Atenção</h2><span class="muted">${alerts.length ? '' : 'nada preocupante'}</span></div>
+      <div class="alert-list">
+        ${alerts.length ? alerts.map(([k, h]) => `<div class="alert ${k}"><span class="dot"></span><div>${h}</div></div>`).join('') : '<div class="alert ok"><span class="dot"></span><div>Tudo em ordem: nenhuma matéria passou do limite de faltas e todas as menções estão garantidas.</div></div>'}
+      </div>
+
+      <div class="section-title"><h2>Novidades</h2><span class="muted">${novidades.length ? '' : 'nenhuma ainda'}</span></div>
+      <div class="alert-list">
+        ${novidades.map((n) => `<div class="alert info"><span class="dot"></span><div>${esc(n.texto)} <span class="muted small">· ${esc(relTime(n.em))}</span></div></div>`).join('') || '<p class="muted small">Quando sair menção nova ou aparecer falta nova, aparece aqui (e chega notificação).</p>'}
+      </div>`;
+  }
+
+  function chip(m, label) {
+    const cls = m && ['MB', 'B', 'R', 'I'].includes(m) ? m : m ? '' : 'vazio';
+    return `<span class="chip ${cls}">${esc(m || '–')}<small>${esc(label)}</small></span>`;
+  }
+
+  
+
+  function viewMencoes() {
+    const atual = S.data.boletim;
+    const todas = { ...(S.data.boletins || {}) };
+    if (atual && atual.modulo) todas[atual.modulo] = atual;
+    const series = Object.keys(todas).sort();
+    const serie = S.serie && todas[S.serie] ? S.serie : atual?.modulo;
+    const b = (serie && todas[serie]) || atual;
+    const ehAtual = !atual || b === atual || b.modulo === atual.modulo;
+    const naoComecou = b && b.componentes.length > 0 && b.componentes.every((c) => c.sinteses.every((m) => !m) && !c.final);
+    const items = (b?.componentes || []).map((c) => ({ c, s: C.situacaoMencoes(c, S.cfg) }));
+    const ordem = { impossivel: 0, reprovado: 1, precisa: 2, 'sem-dados': 3, garantido: 4, aprovado: 5, dispensado: 6 };
+    items.sort((a, b) => (ordem[a.s.status] - ordem[b.s.status]) || ((b.s.precisaMedia || 0) - (a.s.precisaMedia || 0)) || a.c.nome.localeCompare(b.c.nome));
+    const min = S.cfg.mediaMinima;
+
+    const cards = items.map(({ c, s }) => {
+      let st = ['', ''], txt = '';
+      switch (s.status) {
+        case 'garantido': st = ['ok', 'Já passou']; txt = s.faltam === 1 ? `Mesmo tirando I no ${s.lancadas + 1}º bimestre, a média fica ≥ ${fmt(min)}.` : 'Mesmo com I em todos os bimestres que faltam, a média fica acima do mínimo.'; break;
+        case 'precisa': st = ['warn', `Precisa de ${s.faltam === 1 ? s.precisaMencao : fmt2(s.precisaMedia)}`]; txt = s.faltam === 1 ? `Precisa de pelo menos <b>${s.precisaMencao}</b> no ${s.lancadas + 1}º bimestre.` : `Precisa de média <b>${fmt2(s.precisaMedia)}</b> nos ${s.faltam} bimestres que faltam.`; break;
+        case 'impossivel': st = ['bad', 'Não alcança']; txt = 'Mesmo com MB no que falta, não chega na média mínima. Vale conversar com o professor sobre recuperação.'; break;
+        case 'aprovado': st = ['ok', `Média ${fmt2(s.media)}`]; txt = `Média final ${fmt2(s.media)} (≈ ${s.mencaoEstimada}).`; break;
+        case 'reprovado': st = ['bad', `Média ${fmt2(s.media)}`]; txt = `Média final ${fmt2(s.media)}, abaixo de ${fmt(min)}.`; break;
+        case 'dispensado': st = ['ok', 'Aproveitamento']; txt = 'Aproveitamento de estudos.'; break;
+        default: st = ['', naoComecou ? 'Não começou' : 'Sem menções']; txt = naoComecou ? '' : 'Ainda não há menções lançadas.';
+      }
+      const limite = c.ch ? Math.floor(c.ch * 0.25) : null;
+      const chLine = c.ch ? `<span class="muted small">Carga horária ${c.ch} aulas · pode faltar até ${limite} (25%)${!naoComecou && c.faltas != null ? ` · ${c.faltas} faltas até o conselho` : ''}</span>` : '';
+      const parcial = s.parcial != null && s.faltam > 0 ? `<span class="muted small">Média até agora ${fmt2(s.parcial)} (≈ ${C.mencaoDaMedia(s.parcial)})</span>` : '';
+      const scen = s.cenarios ? `<div class="scen"><span class="muted">Se tirar no ${s.lancadas + 1}º:</span>${s.cenarios.map((x) => `<span class="s ${x.passa ? 'pass' : 'fail'}">${x.mencao} → ${fmt2(x.media)}</span>`).join('')}</div>` : '';
+      return `
+        <div class="card subj">
+          <div class="subj-head">
+            <div class="subj-name">${esc(T(c.nome))}</div>
+            <span class="status ${st[0]}">${esc(st[1])}</span>
+          </div>
+          <div class="chips">
+            ${c.sinteses.map((m, i) => chip(m, `${i + 1}º bim`)).join('')}
+            ${c.final ? chip(c.final, 'final') : ''}
+          </div>
+          ${txt ? `<div>${txt}</div>` : ''}
+          ${parcial}
+          ${scen}
+          ${chLine}
+        </div>`;
+    }).join('');
+
+    const seletor = series.length > 1 ? `<div class="seg">${series.map((m) => `<button data-action="serie" data-v="${esc(m)}" class="${m === b?.modulo ? 'on' : ''}">${esc(nomeSerie(m))}${atual && m === atual.modulo ? ' (atual)' : ''}</button>`).join('')}</div>` : '';
+    const chTotal = (b?.componentes || []).reduce((a, c) => a + (c.ch || 0), 0);
+    const aviso = naoComecou
+      ? `<div class="alert info" style="margin-bottom:14px"><span class="dot"></span><div>A ${esc(nomeSerie(b.modulo))} ainda não começou. Estas são as matérias e a carga horária previstas: ${b.componentes.length} matérias, ${chTotal} aulas no total, limite de ${Math.floor(chTotal * 0.25)} faltas (25%).</div></div>`
+      : !ehAtual ? `<div class="alert info" style="margin-bottom:14px"><span class="dot"></span><div>Você está vendo a ${esc(nomeSerie(b.modulo))}. A série atual é a ${esc(nomeSerie(atual.modulo))}.</div></div>` : '';
+    return `
+      <div class="section-title" style="margin-top:10px">
+        <h2>Menções ${b?.modulo ? '· ' + esc(nomeSerie(b.modulo)) : ''}</h2>
+        ${seletor}
+      </div>
+      <p class="muted small" style="margin:-4px 2px 12px">I = 1 · R = 2 · B = 3 · MB = 4 · média = soma ÷ 4 · mínimo ${fmt(min)}</p>
+      ${aviso}
+      ${items.length ? `<div class="grid cols-2">${cards}</div>` : '<p class="muted">Boletim ainda não carregado.</p>'}
+      <p class="muted small" style="margin-top:16px">A menção final de verdade é decidida no Conselho de Classe. Aqui é a conta da média com os valores I=1, R=2, B=3, MB=4. Dá para mudar o mínimo em Ajustes.</p>`;
+  }
+
+  function viewFaltas() {
+    const f = S.data.faltas;
+    const pd = C.faltasPorDia(f, S.data.horario, S.cfg);
+    const regra = S.cfg.regraFrequencia;
+    const hoje = hojeDia();
+
+    const dayCards = pd.dias.map((d) => {
+      const n = d.escolhido;
+      let det = '', cls = n === 0 ? 'bad-t' : n === 1 ? 'warn-t' : 'ok-t', big = n == null ? '?' : String(n);
+      if (d.semAulas) { big = '—'; cls = 'muted'; det = 'Sem aulas restantes nesse dia.'; }
+      else if (d.todas && !d.estourados.length) { big = 'Todas'; cls = 'ok-t'; det = 'Dá para faltar em todas as aulas que ainda restam nesse dia sem passar do limite.'; }
+      else if (regra === 'componente') {
+        det = d.limitante ? `Limite: <b>${esc(T(d.limitante.nome))}</b> · restam ${Math.max(0, d.limitante.restantes)} faltas, ${d.limitante.aulasNoDia} aula${d.limitante.aulasNoDia > 1 ? 's' : ''}/dia` : '';
+      } else {
+        det = `Cada ${DIA[d.diaSemana].toLowerCase()} custa ${d.custoDia} aulas.`;
+        if (d.podeFaltar != null && d.podeFaltar < d.podeFaltarTotal) det += ` <span class="warn-t">Por matéria, só ${d.podeFaltar} (${esc(T(d.limitante.nome))}).</span>`;
+      }
+      if (d.estourados.length) det += `<br><span class="bad-t">Já passou do limite: ${d.estourados.map((e) => esc(T(e.nome))).join(', ')}</span>`;
+      return `
+        <div class="card day-card ${d.diaSemana === hoje ? 'today' : ''}">
+          <h3>${DIA[d.diaSemana]}${d.diaSemana === hoje ? '<span class="tag accent">hoje</span>' : ''}</h3>
+          <div class="n ${cls}">${big}<span class="muted" style="font-size:14px;font-weight:500"> ${d.semAulas || big === 'Todas' ? '' : n === 1 ? 'vez' : 'vezes'}</span></div>
+          <div class="muted small">${det}</div>
+        </div>`;
+    }).join('');
+
+    const rows = resumoFaltas().sort((a, b) => (a.s.restantes ?? 99) - (b.s.restantes ?? 99)).map(({ c, s }) => {
+      const usado = c.permitidas ? Math.min(100, (c.faltas / c.permitidas) * 100) : 0;
+      const mcls = s.status === 'estourou' ? 'bad' : s.status === 'atencao' ? 'warn' : '';
+      return `<tr>
+        <td>${esc(T(c.nome))}${s.encerrado ? '<span class="tag">encerrada</span>' : ''}</td>
+        <td class="num">${c.faltas ?? '—'}<span class="muted"> / ${c.permitidas ?? '—'}</span></td>
+        <td class="num ${s.status === 'estourou' ? 'bad-t' : s.status === 'atencao' ? 'warn-t' : 'ok-t'}"><b>${s.restantes ?? '—'}</b></td>
+        <td class="num hide-sm-col">${fmt(c.freqAtual)}%</td>
+        <td class="num">${fmt(c.freqTotal)}%</td>
+        <td class="bar hide-sm-col"><div class="meter ${mcls}" style="margin:0"><span style="width:${usado.toFixed(1)}%"></span></div></td>
+      </tr>`;
+    }).join('');
+
+    const t = f.totais || {};
+
+    // simulador
+    const sim = C.simular(f, S.data.horario, S.sim);
+    const estoura = sim.componentes.filter((c) => c.estoura && c.extra > 0);
+    const qtdSim = Object.values(S.sim).reduce((a, b) => a + b, 0);
+    const simDays = pd.dias.map((d) => `
+      <div class="sim-day">
+        <span>${DIA[d.diaSemana]}</span>
+        <div class="stepper"><button data-action="sim" data-dia="${d.diaSemana}" data-d="-1">−</button><b>${S.sim[d.diaSemana] || 0}</b><button data-action="sim" data-dia="${d.diaSemana}" data-d="1">+</button></div>
+      </div>`).join('');
+    const simOut = !qtdSim ? '<p class="muted small">Escolha quantos dias de cada tipo você quer faltar.</p>' : `
+      <div class="alert-list" style="margin-top:12px">
+        <div class="alert ${sim.totalDepois > sim.totalPermitidas ? 'bad' : 'info'}"><span class="dot"></span><div>Total da série: ${sim.totalDepois} faltas de ${sim.totalPermitidas} · frequência ${fmt(sim.freqTotalDepois)}%</div></div>
+        ${estoura.length ? estoura.map((c) => `<div class="alert bad"><span class="dot"></span><div><b>${esc(T(c.nome))}</b> passaria do limite: ${c.faltasDepois} de ${c.permitidas} (${fmt(c.freqTotalDepois)}%)</div></div>`).join('') : '<div class="alert ok"><span class="dot"></span><div>Nenhuma matéria passaria do limite com essas faltas.</div></div>'}
+      </div>`;
+
+    return `
+      <div class="section-title" style="margin-top:10px">
+        <h2>Quantas vezes ainda posso faltar</h2>
+        <div class="seg">
+          <button data-action="regra" data-v="componente" class="${regra === 'componente' ? 'on' : ''}">Por matéria</button>
+          <button data-action="regra" data-v="total" class="${regra === 'total' ? 'on' : ''}">Total da série</button>
+        </div>
+      </div>
+      ${S.data.horario ? `<div class="grid days">${dayCards}</div>` : '<p class="muted">Sem horário salvo: não dá para calcular por dia da semana.</p>'}
+      <p class="muted small">${regra === 'componente' ? '"Por matéria" é o mais seguro: considera a matéria mais apertada daquele dia (o NSA mostra "Faltas permitidas" por matéria).' : '"Total da série" usa o total de faltas permitidas da série inteira.'} Matérias com todas as aulas já dadas ficam de fora.</p>
+
+      <div class="section-title"><h2>Por matéria</h2><span class="muted">${t.faltas ?? '—'} de ${t.permitidas ?? '—'} faltas · freq. total ${fmt(t.freqTotal)}%</span></div>
+      <div class="card table-wrap" style="padding:6px 10px">
+        <table class="tbl">
+          <thead><tr><th>Matéria</th><th class="num">Faltas / limite</th><th class="num">Restam</th><th class="num hide-sm-col">Freq. atual</th><th class="num">Freq. total</th><th class="hide-sm-col">Uso do limite</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+
+      ${S.data.horario ? `
+      <div class="section-title"><h2>Simulador</h2><button class="btn btn-ghost btn-sm" data-action="simreset">Limpar</button></div>
+      <div class="card">
+        <div class="sim-days">${simDays}</div>
+        ${simOut}
+      </div>` : ''}`;
+  }
+
+  function viewHorario() {
+    const h = S.data.horario;
+    if (!h || !h.dias.length) return '<p class="muted" style="margin-top:20px">Horário ainda não carregado.</p>';
+    const hoje = hojeDia();
+    const head = h.dias.map((d) => `<th class="${d.diaSemana === hoje ? 'today' : ''}">${esc(d.nome)}</th>`).join('');
+    const body = h.aulas.map((a) => `<tr>
+      <td class="slot">${esc(a.ordem)}<br>${esc(a.hora || '')}</td>
+      ${a.porDia.map((comps, i) => `<td>${comps.length ? comps.map((c) => `<div class="cls ${h.dias[i].diaSemana === hoje ? 'today' : ''}"><b>${esc(c.nome)}</b><span>${esc(c.professor || '')}</span></div>`).join('') : '<div class="cls" style="opacity:.35"></div>'}</td>`).join('')}
+    </tr>`).join('');
+
+    const idx = Math.max(0, h.dias.findIndex((d) => d.diaSemana === S.dia));
+    const pick = h.dias.map((d, i) => `<button data-action="dia" data-i="${d.diaSemana}" class="${i === idx ? 'on' : ''}">${DIA_CURTO[d.diaSemana] || esc(d.nome)}</button>`).join('');
+    const list = h.aulas.map((a) => {
+      const comps = a.porDia[idx] || [];
+      return `<div class="row"><div class="t">${esc(a.hora || a.ordem)}</div>${comps.length ? comps.map((c) => `<div class="cls"><b>${esc(c.nome)}</b><span>${esc(c.professor || '')}</span></div>`).join('') : '<div class="cls" style="opacity:.4"><span>sem aula</span></div>'}</div>`;
+    }).join('');
+
+    return `
+      <div class="section-title" style="margin-top:10px"><h2>Horário</h2><span class="muted">${h.dias[0]?.data ? 'semana de ' + esc(h.dias[0].data) : ''}</span></div>
+      <table class="tt"><thead><tr><th class="slot"></th>${head}</tr></thead><tbody>${body}</tbody></table>
+      <div class="day-pick">${pick}</div>
+      <div class="day-list">${list}</div>`;
+  }
+
+  function viewAjustes() {
+    const c = S.cfg;
+    const isElectron = bridge.platform === 'electron';
+    const opt = (v, cur, label) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${label}</option>`;
+    return `
+      <div class="section-title" style="margin-top:10px"><h2>Conta do NSA</h2></div>
+      <div class="card">
+        <div class="form-row">
+          <div class="lbl"><b>Endereço do NSA</b><span>O mesmo que você usa no navegador.</span></div>
+          <input type="text" data-cfg="origin" value="${esc(c.origin)}">
+        </div>
+        <div class="form-row">
+          <div class="lbl"><b>Sessão</b><span>${S.session === 'ok' ? 'Conectado.' : 'Desconectado.'} Sua senha nunca é salva: o login é feito direto no site do NSA.</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${bridge.canLogin ? '<button class="btn btn-sm" data-action="login">Entrar no NSA</button><button class="btn btn-ghost btn-sm" data-action="logout">Sair</button>' : '<span class="muted small">Disponível no app de Windows/Android.</span>'}
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="lbl"><b>Importar páginas salvas</b><span>Plano B: salve Boletim, Aulas e Faltas e Horário com Ctrl+S e importe aqui.</span></div>
+          <button class="btn btn-ghost btn-sm" data-action="import">Escolher arquivos</button>
+        </div>
+      </div>
+
+      <div class="section-title"><h2>Cálculos</h2></div>
+      <div class="card">
+        <div class="form-row">
+          <div class="lbl"><b>Média mínima para passar</b><span>Com I=1, R=2, B=3, MB=4. Use 1,5 se a escola arredonda a média.</span></div>
+          <select data-cfg="mediaMinima" data-num="1">
+            ${[1.5, 1.75, 2, 2.25, 2.5, 3].map((v) => opt(v, c.mediaMinima, fmt(v) + (v === 2 ? ' (R)' : v === 3 ? ' (B)' : ''))).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="lbl"><b>Regra de faltas</b><span>"Por matéria" usa o limite de cada componente; "Total" usa o limite somado da série.</span></div>
+          <select data-cfg="regraFrequencia">
+            ${opt('componente', c.regraFrequencia, 'Por matéria (mais seguro)')}${opt('total', c.regraFrequencia, 'Total da série')}
+          </select>
+        </div>
+      </div>
+
+      <div class="section-title"><h2>Atualização</h2></div>
+      <div class="card">
+        <div class="form-row">
+          <div class="lbl"><b>Atualizar a cada</b><span>${bridge.canBackground ? 'Enquanto o app estiver aberto ou na bandeja do Windows.' : 'No Android, atualiza ao abrir ou voltar para o app.'}</span></div>
+          <select data-cfg="intervalo" data-num="1">
+            ${[30, 60, 120, 240].map((v) => opt(v, c.intervalo, v < 60 ? v + ' min' : v / 60 + ' h')).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="lbl"><b>Notificações</b><span>Menção nova, falta nova e sessão expirada.</span></div>
+          <label class="switch"><input type="checkbox" data-cfg="notificar" ${c.notificar ? 'checked' : ''}><span></span></label>
+        </div>
+        ${isElectron ? `<div class="form-row">
+          <div class="lbl"><b>Iniciar com o Windows</b><span>Abre minimizado na bandeja e já atualiza.</span></div>
+          <label class="switch"><input type="checkbox" data-cfg="autostart" ${c.autostart ? 'checked' : ''}><span></span></label>
+        </div>` : ''}
+      </div>
+
+      <div class="section-title"><h2>Dados</h2></div>
+      <div class="card">
+        <div class="form-row">
+          <div class="lbl"><b>Apagar dados salvos</b><span>Remove boletim, faltas, horário e novidades deste aparelho.</span></div>
+          <button class="btn btn-danger btn-sm" data-action="wipe">Apagar</button>
+        </div>
+        <div class="form-row"><div class="lbl"><span>Minhas Notas 1.0 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
+      </div>`;
+  }
+
+  /* ---------------- eventos ---------------- */
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add('hidden'), 4200);
+  }
+
+  document.addEventListener('click', async (e) => {
+    const tab = e.target.closest('#tabs button');
+    if (tab) { S.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return; }
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const a = el.dataset.action;
+    if (a === 'login') return login();
+    if (a === 'logout') return logout();
+    if (a === 'sync') return sync({ manual: true });
+    if (a === 'import') return $('#fileImport').click();
+    if (a === 'regra') { S.cfg.regraFrequencia = el.dataset.v; await persist(); return render(); }
+    if (a === 'dia') { S.dia = Number(el.dataset.i); return render(); }
+    if (a === 'serie') { S.serie = el.dataset.v; return render(); }
+    if (a === 'sim') {
+      const d = el.dataset.dia;
+      S.sim[d] = Math.max(0, (S.sim[d] || 0) + Number(el.dataset.d));
+      return render();
+    }
+    if (a === 'simreset') { S.sim = {}; return render(); }
+    if (a === 'wipe') {
+      if (!confirm('Apagar todos os dados salvos neste aparelho?')) return;
+      S.data = null; S.log = []; await persist(); toast('Dados apagados'); return render();
+    }
+  });
+
+  $('#btnSync').addEventListener('click', () => {
+    if (!bridge.http) return toast('Neste modo, importe as páginas salvas em Ajustes.');
+    if (S.session === 'unknown' && !S.cfg.jaEntrou) return login();
+    sync({ manual: true });
+  });
+
+  document.addEventListener('change', async (e) => {
+    const el = e.target;
+    if (el.id === 'fileImport') { await importFiles(Array.from(el.files || [])); el.value = ''; return; }
+    const k = el.dataset.cfg;
+    if (!k) return;
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.dataset.num) v = Number(v);
+    if (k === 'origin') v = String(v).trim().replace(/\/+$/, '') || DEFAULT_CFG.origin;
+    S.cfg[k] = v;
+    if (k === 'intervalo') schedule();
+    if (k === 'autostart' && bridge.setAutostart) bridge.setAutostart(!!v);
+    await persist();
+    render();
+  });
+
+  /* ---------------- início ---------------- */
+  (async function init() {
+    try {
+      const [data, cfg, log] = await Promise.all([bridge.storage.get('nsa:data'), bridge.storage.get('nsa:cfg'), bridge.storage.get('nsa:log')]);
+      if (data) S.data = data;
+      if (cfg) S.cfg = { ...DEFAULT_CFG, ...cfg };
+      if (Array.isArray(log)) S.log = log;
+    } catch (e) { /* começa vazio */ }
+    if (window.__NSA_DEMO__ && !S.data) S.data = window.__NSA_DEMO__; // usado só na prévia
+    render();
+    schedule();
+    setInterval(renderChrome, 60000); // atualiza o "há X min"
+    if (bridge.onSyncNow) bridge.onSyncNow(() => sync({ manual: false, force: true }));
+    if (bridge.onResume) bridge.onResume(() => {
+      if (!S.data || Date.now() - (S.data.syncedAt || 0) > 10 * 60000) sync({ force: true });
+    });
+    // Ao abrir: tenta usar a sessão que ficou salva (cookies) sem pedir login
+    if (bridge.http && S.cfg.jaEntrou) sync({ force: true });
+  })();
+})();

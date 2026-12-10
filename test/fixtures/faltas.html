@@ -1,0 +1,715 @@
+
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+	NSA - Online - Aluno
+</title><link href="/favicon.png" rel="shortcut icon" /><link href="/App_Themes/Tema1/modal_ajax.css" rel="stylesheet" type="text/css" /><link href="/Content/bootstrap/bootstrap.min.css" rel="stylesheet" /><link href="/Content/AdminLTE/adminlte.min.css" rel="stylesheet" /><link href="/Content/fontawesome/all.min.css" rel="stylesheet" />
+
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-1CMNEQQNT7"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-1CMNEQQNT7');
+    </script>
+
+    <style type="text/css">
+        .user-panel {
+            margin: 5px;
+        }
+
+        .main-sidebar {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+            .main-sidebar .sidebar {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                min-height: 0;
+                overflow-x: hidden; /* 🧭 Impede rolagem horizontal */
+            }
+
+                .main-sidebar .sidebar nav {
+                    flex: 1;
+                    overflow-y: auto;
+                    overflow-x: hidden; /* ✅ evita scrollbar lateral */
+                    -webkit-overflow-scrolling: touch;
+                    min-height: 0;
+                }
+
+        .sidebar-footer {
+            flex-shrink: 0;
+        }
+
+
+        .main-sidebar {
+            background: linear-gradient(to left, #2c2c2c, #000000) !important;
+            background-attachment: fixed;
+        }
+
+        .main-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1030;
+        }
+
+        .main-sidebar .nav-link,
+        .main-sidebar .brand-text,
+        .main-sidebar .user-panel,
+        .main-sidebar .nav-icon {
+            color: #fff !important;
+        }
+
+            .main-sidebar .nav-link.active {
+                background: linear-gradient(to left, #808080, #2c2c2c) !important;
+                padding: 0 !important;
+                padding-left: 3px !important;
+                margin-bottom: 3px;
+            }
+
+        .sidebar-collapse .brand-image {
+            margin: 0 auto;
+        }
+
+        body.sidebar-collapse #btnPushMenu {
+            display: block !important; /* mostra quando sidebar estiver colapsada */
+        }
+
+        body.sidebar-collapse #SideMenu {
+            display: none !important; /* esconde quando sidebar estiver colapsada */
+        }
+
+        .lbl-nome {
+            max-width: 280px; /* ajuste conforme o tamanho desejado */
+            white-space: nowrap; /* impede quebra de linha */
+            overflow: hidden; /* esconde o excesso */
+            text-overflow: ellipsis; /* adiciona "..." no final */
+        }
+
+        .sombra-interna-div {
+            box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
+        }
+
+        .nav-item.menu-open > .nav-treeview {
+            background-color: rgba(255, 255, 255, 0.1); /* leve fundo cinza */
+            transition: background-color 0.3s ease;
+        }
+
+            .nav-item.menu-open > .nav-treeview .nav-link {
+                color: #000; /* cor do texto */
+            }
+
+        .nav-item.menu-open > .nav-link {
+            background-color: rgba(255, 255, 255, 0.1); /* destaque no menu pai */
+        }
+    </style>
+
+    
+</head>
+
+<body class="hold-transition sidebar-mini layout-fixed layout-navbar-fixed">
+    <form name="aspnetForm" method="post" action="./alunos_faltas.aspx" id="aspnetForm">
+<div>
+<input type="hidden" name="__LASTFOCUS" id="__LASTFOCUS" value="" />
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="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" />
+</div>
+
+<script type="text/javascript">
+//<![CDATA[
+var theForm = document.forms['aspnetForm'];
+if (!theForm) {
+    theForm = document.aspnetForm;
+}
+function __doPostBack(eventTarget, eventArgument) {
+    if (!theForm.onsubmit || (theForm.onsubmit() != false)) {
+        theForm.__EVENTTARGET.value = eventTarget;
+        theForm.__EVENTARGUMENT.value = eventArgument;
+        theForm.submit();
+    }
+}
+//]]>
+</script>
+
+
+<script src="/WebResource.axd?d=pynGkmcFUV13He1Qd6_TZDxqDNVHhww2E7iY734VgSofXcDfoZIPCXg2oykXruNyrt14mZS1dCdBlj8T63C5AA2&amp;t=639320083215488789" type="text/javascript"></script>
+
+
+<script src="/ScriptResource.axd?d=NJmAwtEo3Ipnlaxl6CMhvmRhorlwAP3diVT9XhDlIy8ZkJuzzGQGj1unkwWxrMxKhr-W9VQAB7SBDbsFZPkBMVySZWxbE1YRjLinWIEUZEu8hxpmDRWR49Hi_UG_GzUrHRLLY9Rr3IvokbGIUuhuEMREXF1QmU6-nMkwoB_faSU1&amp;t=ffffffffaac22c18" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=dwY9oWetJoJoVpgL6Zq8OCX0Et9ybVCWryNMuT0Tj0wjKgUfxa9sa8GRf4dRTwZR8UlFUO40unWNWO6pJ7Kyt61di9VmoM6K_YaX6sR0zcx3-hkCsCzGQ1SYrEev8sKqn4Krs9KeKB5YIE4Mjmlz5JRcugesfqCd7qgjguT-agM1&amp;t=ffffffffaac22c18" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=eE6V8nDbUVn0gtG6hKNX_IifiJUFQLaVka_rz9Y9Vvu9LlPXz7m2Z7aHuVgQCIss7Hr1sn9rfeV7-WwJYNezA0XIqKlEfQVS3KVryu3JeoNoY2njG4GIWGypuDXDA_7w0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=mbsGS73HUFpZKDT9-0Zbq9bl72BxsrU7Fx6PkftVsoDq86Fv74s9Z_XAfqLcwwIJrt0WSzDrXDt0XwahnEyU1KZqKsoJxdD3FGG3bU_R1EANzQwm9NhtiT3KFj7A3_z-ohdDElRurN2VP4koh6IVRg2&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=mcAASOSteirJeuV-3by3UdBLj0WaohiY6AWdBNSVisZ0OPULeuDOsfB0IReOW_AIg8EsIAxHuqfauts01Vcvsa0e3apbeunkwqLQqm9fKsw1&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=jwf4VSQi7LeShc44FJ-gAaYjtWqvVIIKlnvvCqQmun-y9qfrC1feb2bnh0cTeMf_3tgbJEnrhjePsQaQHyFSQdcDwQQq_R2r0srgRIr4M4yUOe2Zno2VRIpxRg9TMB070&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=nai7mGcYyE2dix_TwveLDZBAqP0e9VJs60cNF4Iq-P9gDUrZ8uq4HrvCPSpblUUZbogAhAGXwXDK6PyfpzL0DcQiXb2fuq6vVfp9PdRa_RwQO_RJUepHNDEZla9SaB5U0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=yDT7ulzE00Yqzs5zd38bJxaDLKXChkvyBEFZcAS3xvX3iNLQsoBeUsINYHH7bOKvxENi3W6XCy3gnRYctD55VPro80diNmkV7IpNJcuO8xtncSVIZ_5DrJbLZe_EVrSj0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=HEFpVKbnoeQjkjHkFKu3MO5oa7IrbAofxUVcxoy53xbrJBYZrfuks7tFVqdGS5w9FwXI4jz5jFSsWiMyg__FXC6Y8ZxVhwsDjLVwty5syI4wsi82kRACjSMnzuvKjVDt0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=5ib3lCcyinHeLQmkwMF7EkW65CPdNHs3QRudTFjo3Mram5AlIzfume7PJwAtyZNjUj61vLqB4RxzMBfe5nXs304DoQvoIbgYc0leb9vkZlsSeXlY7hoUdFwijRxbFy7b0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=iON9Jxe8QCRam1nkdNLgkf7EkJvKfnZVeTAuxvYIf6C-BU3lHJW2Z1BrSdn2KPGRnFFAAYLsvJsNKWeyT3dvxlLqilC1mrMZClry6gRbIGo7rvN9F_sOejfDHVluppH20&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=xGmPTKfsNy0_1Sr5I58kO4yXSYncfB3JlTWskFyF3rxvq_e6widKxcpYMEZnyBNpamG9tHxCGWsBgb9bv83_eM6NaYMPB4JIbWQPrLMstpafq7vNIGhbqLK1I0q7oZ5n0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=LQ1q2RBSthBAZhliMjtG_8wT2IrF42_HWujR_6FlIQNR4J8sS2jUFbQq6L_QPgpGtNdIib5-GXPfs7LoGGURGpTFlf6kIEJYDETK8_aR9lYelYEdVUVQ9OTYnbtrJBd50&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=VOYD8Xe7kQA0lniBYXVpAmNC2Fy77hLdMem7TrjjH5NaTHfV5WkEZu0QdRYckN4kA-1R6MxxglyD38CagZnqUMbctuHBRgtG1Y6Ro4SPIp3TBSMk77IzXdUCuEvO0e6K0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=hOeJu0xhC-uW6Gf8ooKdXmzsPRvEvadihT_bkslqzcqOCnfNNtsSW8gwHvrRrFAHU6Vprf1UkxslyZRyXLlXJEfZa9hL-BYjGXGG-LWPmmjEmS8AWrd3u61piIlYuLNe0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/ScriptResource.axd?d=XlV9GqTk6b5uqDuL38kZ4GaSOHG0_b1nXmRx0S6-vQpahBXesoTqhebZvFwGBi1InCQdDt0nqEDRfBr2rUBi5mUWYN3ow7d8KIpgaAsNdq1Fv86ydLdeziwC1tc5XczJ0&amp;t=7d5986a" type="text/javascript"></script>
+<script src="/WebResource.axd?d=JoBkLzP19aTuxbWOhHobYjvI0sFUSZDb761ZXdVebZXS2m9F0sckokpzcqPYVcG-4WFjOmvy5y4Fcdoh5h68xw2&amp;t=639320083215488789" type="text/javascript"></script>
+<div>
+
+	<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="46804149" />
+	<input type="hidden" name="__VIEWSTATEENCRYPTED" id="__VIEWSTATEENCRYPTED" value="" />
+	<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="BBiNDRQWMBTm7/HK6iAK4wfOMXI3gHzyise/k3hIhAD1d1nSFK3K60qSDLTpswy3gq1qt7e+lXfSEVdP9mSKFKXVnt9HkP6L1a9g0FM5PEtS3EOoh1K2ZTmfl5hrBHPXseEmJH2751NSqowH8aMsI5Pqhwn8kgajlafxhsLpLp3qhJyv0GVGMvxAFtpsuRK45Cge415qoT5f2L8nUlMhHxFsGLEsiW3lhg3wLmWOw/SQCB6KS1WRyW6ZydWd93+r7guqAqeUR9vTKjVjSWEVMGKfCqlpRvO1mbSxiUvfOwVwOR9ZH94PYSeYggvwosIPnS0BpMyu7QOfbz4ewJ1hNh6CM6tLR/jXOfG5dKaJ3bmzqrSZ66taUEm8FY3hEVsJNcSveKgOwDrbI4LNFxPYgBY8LdLFPh0EIZdnZ+FVox8D07URbalxuF9Cu+yadhH8zcvVOIUo22qJf8OkubWCyOi+oKkaw28ro6DG1N6oWoSFbK7bXaojm7PUCYn1OMS1kuwz/hQY88INA5RW+JX/dxQwXbYmc1sLHfg9hiL19qy+TE3dLNIXq3Fmuzsk+lhFbc30Y7hCGy8G0f4rZuR0F+JYXXgVy8cK57gJQKpUlI52GBX0W4lHFkxlmaFNOK2T" />
+</div>
+
+        <div id="ctl00_MSG_Master_pnMSG" class="modalPopup card card-dark m-2 fade-in-modal" onkeypress="javascript:return WebForm_FireDefaultButton(event, &#39;ctl00_MSG_Master_btnOK&#39;)" style="display: none; max-width: 600px;">
+	
+
+    <!-- Cabeçalho -->
+    <div class="card-header">
+        <h3 class="card-title w-100 text-center fs-6">MENSAGEM DO NSA - ONLINE</h3>
+    </div>
+
+    <!-- Corpo -->
+    <div class="card-body d-flex align-items-center">
+        <i id="ctl00_MSG_Master_iconMSG" class="fas fa-info-circle text-info fa-2x me-3"></i>
+        <span id="ctl00_MSG_Master_lblMSG" class="fs-6"></span>
+    </div>
+
+
+    <!-- Rodapé (Botões) -->
+    <div class="card-footer text-center">
+        
+
+        
+
+        
+
+        
+
+    </div>
+
+
+
+</div>
+
+
+
+<input type="hidden" name="ctl00$MSG_Master$HFMSG" id="ctl00_MSG_Master_HFMSG" />
+
+
+
+
+        <div class="wrapper">
+
+            <!-- Navbar -->
+            <nav class="main-header navbar navbar-expand navbar-dark text-white" style="background: linear-gradient(to bottom, #000000, #2c2c2c) !important;">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a id="btnPushMenu" class="nav-link d-none" data-widget="pushmenu" href="#" role="button">
+                            <i class="fas fa-bars"></i><span class="d-none d-sm-inline">Menu</span></a>
+                    </li>
+                </ul>
+
+                <div class="lbl-nome px-1">
+                    <span>Olá, <strong>
+                        <span id="ctl00_lblNome">Aluno Exemplo</span></strong></span>
+                </div>
+
+                <ul class="navbar-nav ml-auto">
+
+                    <!-- SAIR -->
+                    <li class="nav-item" id="mnLiSair" style="position: relative;">
+                        <a id="ctl00_mnSair" class="nav-link text-danger" title="Sair" href="javascript:__doPostBack(&#39;ctl00$mnSair&#39;,&#39;&#39;)">
+                            <i class="fas fa-sign-out-alt"></i><span class="d-none d-sm-inline">Sair</span>
+                        </a>
+                    </li>
+
+                </ul>
+            </nav>
+
+            <!-- Sidebar -->
+            <aside class="main-sidebar elevation-4  ">
+
+                <div style="height: 56px; margin-bottom: -50px;" class="d-flex align-items-center bg-white p-2 sombra-interna-div">
+
+                    <img id="ctl00_imgTimbre" class="img-fluid" alt="Logo 1" src="../logos/170.jpg" style="border-width:0px;max-height: 35px; border: none;" />
+
+                </div>
+
+                <div id="SideMenu" class="sidebar">
+
+                    <div class="mt-2 px-3 pb-2">
+                        <label class="brand-text font-weight-light d-block mt-2" for="ddlCursos">Selecione o curso:</label>
+                        <select name="ctl00$ddlCursos" onchange="javascript:setTimeout(&#39;__doPostBack(\&#39;ctl00$ddlCursos\&#39;,\&#39;\&#39;)&#39;, 0)" id="ctl00_ddlCursos" class="form-select form-select-sm shadow-sm rounded">
+	<option selected="selected" value="ENSINO MÉDIO TÉCNICO EM DESENVOLVIMENTO DE SISTEMAS-AMS">ENSINO M&#201;DIO T&#201;CNICO EM DESENVOLVIMENTO DE SISTEMAS-AMS</option>
+
+</select>
+                    </div>
+
+                    <nav class="mt-2">
+                        <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+
+                            <li id="ctl00_mnMenu" class="nav-item">
+                                <a href="alunos_menu.aspx" class="nav-link">
+                                    <i class="nav-icon fas fa-home"></i>
+                                    <p>INÍCIO</p>
+                                </a>
+                            </li>
+
+                            <li id="ctl00_mnDownloads" class="nav-item">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon far fa-file-alt"></i>
+                                    <p>DOWNLOADS</p>
+                                    <i class="right fas fa-angle-left"></i>
+                                </a>
+
+                                <ul class="nav nav-treeview">
+
+                                    <li id="ctl00_mnArquivos" class="nav-item">
+                                        <a href="alunos_downloads.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Arquivos</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnMDidatico" class="nav-item">
+                                        <a href="alunos_mdidatico.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Material Didático</p>
+
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnPOAD" class="nav-item">
+                                        <a href="alunos_ptds.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>PTD</p>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <li id="ctl00_mnAulas" class="nav-item has-treeview menu-open">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-calendar-alt"></i>
+                                    <p>
+                                        DIÁRIO
+            <i class="right fas fa-angle-left"></i>
+                                    </p>
+                                </a>
+
+                                <ul class="nav nav-treeview">
+                                    <li id="ctl00_mnChamada" class="nav-link active">
+                                        <a href="alunos_faltas.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Aulas e Faltas</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnHorario" class="nav-item">
+                                        <a href="alunos_horario.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Horário</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnAvalPrev" class="nav-item">
+                                        <a href="alunos_aval_prev.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Avaliações Previstas</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnControlEntrada" class="nav-item">
+                                        <a href="alunos_controle_entrada.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Controle de Entrada e Saída</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnDispensa" class="nav-item">
+                                        <a href="alunos_dispensas.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Aproveitamento de Estudos</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnEquipesTeams" class="nav-item">
+                                        <a href="alunos_equipe_teams.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Suas Equipes no Teams</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnCardapio" class="nav-item">
+                                        <a href="alunos_cardapio.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Cardápio</p>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <li id="ctl00_mnMencoes" class="nav-item has-treeview">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-book-open"></i>
+                                    <p>
+                                        MENÇÕES
+            <i class="right fas fa-angle-left"></i>
+                                    </p>
+                                </a>
+
+                                <ul class="nav nav-treeview">
+                                    <li id="ctl00_mnBoletim" class="nav-item">
+                                        <a href="alunos_mencoes.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Boletim</p>
+                                        </a>
+                                    </li>
+
+                                    <li id="ctl00_mnPP" class="nav-item">
+                                        <a href="alunos_pp_adp.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>PP ou Adaptações</p>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <!-- PROFESSORES -->
+                            <li id="ctl00_mnProf" class="nav-item">
+                                <a href="alunos_professores.aspx" class="nav-link">
+                                    <i class="nav-icon fas fa-chalkboard-teacher"></i>
+                                    <p>PROFESSORES</p>
+                                </a>
+                            </li>
+
+                            <!-- SUGESTÕES OU RECLAMAÇÕES -->
+                            <li id="ctl00_mnSugest" class="nav-item">
+                                <a href="alunos_sugestoes.aspx" class="nav-link">
+                                    <i class="nav-icon fas fa-comment-dots"></i>
+                                    <p>SUGESTÕES</p>
+                                </a>
+                            </li>
+
+                            <!-- CADASTRO -->
+                            <li id="ctl00_mnCadastro" class="nav-item has-treeview">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-id-card"></i>
+                                    <p>
+                                        CADASTRO
+            <i class="right fas fa-angle-left"></i>
+                                    </p>
+                                </a>
+                                <ul class="nav nav-treeview">
+                                    <li id="ctl00_mnDados" class="nav-item">
+                                        <a href="alunos_cadastro.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Dados Pessoais</p>
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnCurriculo" class="nav-item">
+                                        <a href="alunos_curriculo.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Currículo</p>
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnVacinas" class="nav-item">
+                                        <a href="alunos_vacinacao.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Vacinas - Covid-19</p>
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnEmpregabilidade" class="nav-item">
+                                        <a href="alunos_empregabilidade.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Pesquisa de Empregabilidade</p>
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnSocioeconomico" class="nav-item">
+                                        <a href="alunos_socioeconomica.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Questionário Socioeconômico</p>
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnTransporteEscolar" class="nav-item">
+                                        <a href="alunos_transporte_escolar.aspx" class="nav-link">
+                                            <i class="fa-solid fa-bus nav-icon"></i>
+                                            <p>Transporte Escolar Gratuito</p>
+                                        </a>
+                                    </li>
+                                    <li id="ctl00_mnIdentidade" class="nav-item">
+                                        <a href="alunos_identidade_estudantil.aspx" class="nav-link">
+                                            <i class="far fa-circle nav-icon"></i>
+                                            <p>Identidade Estudantil</p>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </li>
+
+                            <!-- DECLARAÇÕES -->
+                            
+
+                            <!-- REMATRÍCULA -->
+                            <li id="ctl00_mnRema" class="nav-item">
+                                <a href="alunos_rematricula.aspx" class="nav-link">
+                                    <i class="nav-icon fas fa-user-check"></i>
+                                    <p>REMATRÍCULA</p>
+                                </a>
+                            </li>
+
+                            <!-- PESQUISA -->
+                            <li id="ctl00_mnPesq" class="nav-item">
+                                <a href="alunos_pesquisa.aspx" class="nav-link">
+                                    <i class="nav-icon fas fa-clipboard-question"></i>
+                                    <p>PESQUISAS</p>
+                                </a>
+                            </li>
+
+                        </ul>
+                    </nav>
+
+                    <div class="sidebar-footer brand-text text-center p-2">
+                        © Sistema NSA - Desde 2008
+                    </div>
+
+                </div>
+
+            </aside>
+
+            <!-- Content -->
+            <div class="content-wrapper">
+                
+
+                <section class="content">
+                    <div class="container-fluid pt-3">
+                        
+
+    <script type="text/javascript">
+//<![CDATA[
+Sys.WebForms.PageRequestManager._initialize('ctl00$ContentPlaceHolder1$ctl00', 'aspnetForm', ['tctl00$ContentPlaceHolder1$UpdatePanel1',''], [], [], 180, 'ctl00');
+//]]>
+</script>
+
+
+      
+
+    <div id="ctl00_ContentPlaceHolder1_UpdateProgress1" style="display:none;">
+	
+            <div class="modal_spinner">
+                <div class="center_spinner_novo">
+                    <div class="spinner_loader_double"></div>
+                    <p class="text-light mt-3">Carregando...</p>
+                </div>
+            </div>
+        
+</div>
+
+
+    <div id="ctl00_ContentPlaceHolder1_UpdatePanel1">
+	
+
+          <div id="ctl00_ContentPlaceHolder1_MSG_pnMSG" class="modalPopup card card-dark m-2 fade-in-modal" onkeypress="javascript:return WebForm_FireDefaultButton(event, &#39;ctl00_ContentPlaceHolder1_MSG_btnOK&#39;)" style="display: none; max-width: 600px;">
+		
+
+    <!-- Cabeçalho -->
+    <div class="card-header">
+        <h3 class="card-title w-100 text-center fs-6">MENSAGEM DO NSA - ONLINE</h3>
+    </div>
+
+    <!-- Corpo -->
+    <div class="card-body d-flex align-items-center">
+        <i id="ctl00_ContentPlaceHolder1_MSG_iconMSG" class="fas fa-info-circle text-info fa-2x me-3"></i>
+        <span id="ctl00_ContentPlaceHolder1_MSG_lblMSG" class="fs-6"></span>
+    </div>
+
+
+    <!-- Rodapé (Botões) -->
+    <div class="card-footer text-center">
+        
+
+        
+
+        
+
+        
+
+    </div>
+
+
+
+	</div>
+
+
+
+<input type="hidden" name="ctl00$ContentPlaceHolder1$MSG$HFMSG" id="ctl00_ContentPlaceHolder1_MSG_HFMSG" />
+
+
+
+
+            <div class="container-fluid p-0">
+                <div class="card elevation-2">
+                    <!-- Cabeçalho -->
+                    <div class="card-header bg-gray d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0"><i class="fa-solid fa-clipboard-list me-1"></i>Aulas e Faltas
+                        </h5>
+                    </div>
+
+
+                    <!-- Corpo -->
+                    <div class="card-body">
+                        <!-- Seletor de módulo -->
+                        <div class="row mb-3">
+                            <div class="col-md-6 mx-auto text-center">
+                                <label for="ddListModulo" class="fw-bold me-2">Selecione o Módulo/Série:</label>
+                                <select name="ctl00$ContentPlaceHolder1$ddListModulo" onchange="javascript:setTimeout(&#39;__doPostBack(\&#39;ctl00$ContentPlaceHolder1$ddListModulo\&#39;,\&#39;\&#39;)&#39;, 0)" id="ctl00_ContentPlaceHolder1_ddListModulo" title="Selecione o módulo/série para visualizar as faltas." class="form-select d-inline-block w-auto">
+		<option value=""></option>
+		<option value="1 SERIE">1 SERIE</option>
+		<option selected="selected" value="2 SERIE">2 SERIE</option>
+		<option value="3 SERIE">3 SERIE</option>
+
+	</select>
+
+                                <a id="ctl00_ContentPlaceHolder1_hlGrafico" class="btn btn-link me-2" href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$hlGrafico&#39;,&#39;&#39;)">Visualizar gráfico completo</a>
+
+                            </div>
+                        </div>
+
+                        <!-- Informações -->
+                        <div class="mb-3 text-start">
+                            <p class="mb-1"><strong>Freq. Atual:</strong> Calculada através das aulas dadas até a data de hoje.</p>
+                            <p class="mb-1"><strong>Freq. Total:</strong> Calculada através da carga horária total do componente.</p>
+                            <p class="fw-bold text-danger mb-0">Clique no componente para mais detalhes sobre as aulas.</p>
+                        </div>
+
+                        <!-- GridView principal -->
+                        <div class="table-responsive mb-4">
+                            <div>
+		<table class="table table-bordered table-striped table-sm text-center mb-0 gridview" cellspacing="0" rules="all" border="1" id="ctl00_ContentPlaceHolder1_gvFaltas" style="border-collapse:collapse;">
+			<tr>
+				<th scope="col">Componente Curricular</th><th class="bg-light fw-bold text-center" scope="col">Grupo</th><th class="bg-light fw-bold text-center" scope="col">C.H.</th><th class="bg-light fw-bold text-center" scope="col">Aulas Dadas</th><th class="bg-light fw-bold text-center" scope="col">Faltas</th><th class="bg-light fw-bold text-center" scope="col">Faltas permitidas</th><th class="bg-light fw-bold text-center" scope="col">% Freq. Atual</th><th class="bg-light fw-bold text-center" scope="col">% Freq. Total</th>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$0&#39;)">ANÁLISE E PROJETO DE SISTEMAS</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">80</td><td align="center" style="width:60px;">21</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Red;width:70px;">73,75</td><td align="center" style="width:70px;">73,75</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$1&#39;)">BANCO DE DADOS I</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">77</td><td align="center" style="width:60px;">18</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">76,62</td><td align="center" style="width:70px;">77,5</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$2&#39;)">BIOLOGIA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">80</td><td align="center" style="width:60px;">17</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">78,75</td><td align="center" style="width:70px;">78,75</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$3&#39;)">DESENVOLVIMENTO DE SISTEMAS</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">120</td><td align="center" style="width:80px;">108</td><td align="center" style="width:60px;">27</td><td align="center" style="color:Red;width:100px;">30</td><td align="center" style="color:Black;width:70px;">75</td><td align="center" style="width:70px;">77,5</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$4&#39;)">EDUCAÇÃO FÍSICA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">76</td><td align="center" style="width:60px;">16</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">78,95</td><td align="center" style="width:70px;">80</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$5&#39;)">FÍSICA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">79</td><td align="center" style="width:60px;">12</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">84,81</td><td align="center" style="width:70px;">85</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$6&#39;)">GEOGRAFIA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">72</td><td align="center" style="width:60px;">12</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">83,33</td><td align="center" style="width:70px;">85</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$7&#39;)">HISTÓRIA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">40</td><td align="center" style="width:80px;">40</td><td align="center" style="width:60px;">8</td><td align="center" style="color:Red;width:100px;">10</td><td align="center" style="color:Black;width:70px;">80</td><td align="center" style="width:70px;">80</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$8&#39;)">LÍNGUA INGLESA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">77</td><td align="center" style="width:60px;">16</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">79,22</td><td align="center" style="width:70px;">80</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$9&#39;)">LÍNGUA PORTUGUESA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">75</td><td align="center" style="width:60px;">14</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">81,33</td><td align="center" style="width:70px;">82,5</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$10&#39;)">MATEMÁTICA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">78</td><td align="center" style="width:60px;">16</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">79,49</td><td align="center" style="width:70px;">80</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$11&#39;)">PROGRAMAÇÃO DE APLICATIVOS MOBILE I</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">81</td><td align="center" style="width:60px;">14</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">82,72</td><td align="center" style="width:70px;">82,5</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$12&#39;)">PROGRAMAÇÃO WEB II</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">77</td><td align="center" style="width:60px;">12</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">84,42</td><td align="center" style="width:70px;">85</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$13&#39;)">QUÍMICA</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">78</td><td align="center" style="width:60px;">18</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">76,92</td><td align="center" style="width:70px;">77,5</td>
+			</tr><tr>
+				<td class="text-start"><a href="javascript:__doPostBack(&#39;ctl00$ContentPlaceHolder1$gvFaltas&#39;,&#39;comp$14&#39;)">SISTEMAS EMBARCADOS</a></td><td align="center" style="width:80px;">&nbsp;</td><td align="center" style="width:50px;">80</td><td align="center" style="width:80px;">78</td><td align="center" style="width:60px;">8</td><td align="center" style="color:Red;width:100px;">20</td><td align="center" style="color:Black;width:70px;">89,74</td><td align="center" style="width:70px;">90</td>
+			</tr>
+		</table>
+	</div>
+                        </div>
+
+                        <!-- Gráfico -->
+                        <div class="text-center mb-4">
+                            <img id="ctl00_ContentPlaceHolder1_chFreq" class="img-fluid w-90 h-auto" src="/alunos/Graficos/ChartPic_000038.png?ec1f98d2-f8f2-4dd4-8931-0bb362493cd2" alt="" style="height:200px;width:350px;border-width:0px;" />
+                        </div>
+
+                        <!-- Totais -->
+                        <div class="border bg-gray-light p-2 mb-4 d-flex flex-wrap justify-content-center gap-3">
+                            <span><strong>TOTAIS:</strong></span>
+                            <span><b>C.H.:</b>
+                                <span id="ctl00_ContentPlaceHolder1_lblCH">1200</span></span>
+                            <span><b>Aulas dadas:</b>
+                                <span id="ctl00_ContentPlaceHolder1_lblAdadas">1156</span></span>
+                            <span><b>Faltas:</b>
+                                <span id="ctl00_ContentPlaceHolder1_lblFaltas">229</span></span>
+                            <span><b>Permitidas:</b>
+                                <span id="ctl00_ContentPlaceHolder1_lblPermitidas">300</span></span>
+                            <span><b>Freq Atual:</b>
+                                <span id="ctl00_ContentPlaceHolder1_lblFreqa" style="color:Black;">80,19%</span></span>
+                            <span><b>Freq Total:</b>
+                                <span id="ctl00_ContentPlaceHolder1_lblFreqm" style="color:Black;">80,92%</span></span>
+                        </div>
+
+                        <!-- Detalhes -->
+                        <div class="mb-3">
+                            <span id="ctl00_ContentPlaceHolder1_lblComponente" class="fw-bold fs-6"></span>
+                        </div>
+
+                        <!-- GridView Aulas -->
+                        <div class="table-responsive">
+                            
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        
+</div>
+
+
+
+                    </div>
+                </section>
+
+            </div>
+
+
+        </div>
+
+        <script src="/Scripts/bootstrap/bootstrap.bundle.min.js"></script>
+        <script src="/Scripts/jquery/jquery-3.7.1.min.js"></script>
+        <script src="/Scripts/AdminLTE/adminlte.min.js"></script>
+        <script src="/Scripts/fontawesome/all.min.js"></script>
+        <script src="/Scripts/loader.js"></script>
+
+    
+
+<script type="text/javascript">
+//<![CDATA[
+Sys.Extended.UI.Localization.SetLocale("pt");WebForm_AutoFocus('ctl00_ContentPlaceHolder1_ddListModulo');Sys.Application.add_init(function() {
+    $create(Sys.Extended.UI.ModalPopupBehavior, {"backgroundCssClass":"modalBackground","dropShadow":true,"dynamicServicePath":"/alunos/alunos_faltas.aspx","id":"ctl00_MSG_Master_mpMSG","popupControlID":"ctl00_MSG_Master_pnMSG"}, null, null, $get("ctl00_MSG_Master_HFMSG"));
+});
+Sys.Application.add_init(function() {
+    $create(Sys.UI._UpdateProgress, {"associatedUpdatePanelId":"ctl00_ContentPlaceHolder1_UpdatePanel1","displayAfter":500,"dynamicLayout":true}, null, null, $get("ctl00_ContentPlaceHolder1_UpdateProgress1"));
+});
+Sys.Application.add_init(function() {
+    $create(Sys.Extended.UI.ModalPopupBehavior, {"backgroundCssClass":"modalBackground","dropShadow":true,"dynamicServicePath":"/alunos/alunos_faltas.aspx","id":"ctl00_ContentPlaceHolder1_MSG_mpMSG","popupControlID":"ctl00_ContentPlaceHolder1_MSG_pnMSG"}, null, null, $get("ctl00_ContentPlaceHolder1_MSG_HFMSG"));
+});
+//]]>
+</script>
+</form>
+
+
+    <!-- Tela de carregamento -->
+    <div id="loadingOverlay" class="modal_spinner_novo">
+        <div class="center_spinner_novo">
+            <div class="spinner_loader_double"></div>
+            <p class="text-light mt-3">Carregando...</p>
+        </div>
+    </div>
+
+
+</body>
+</html>
