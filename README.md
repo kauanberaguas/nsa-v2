@@ -18,12 +18,13 @@ Todas as versões ficam na página de [Releases](https://github.com/kauanberagua
 
 - **Quanto falta para passar.** Usa I=1, R=2, B=3, MB=4 e média = soma dos 4 bimestres ÷ 4. Para cada matéria mostra se você já passou, qual menção precisa no próximo bimestre e o resultado com cada menção possível.
 - **Quantas vezes ainda dá para faltar em cada dia da semana**, cruzando o horário com o limite de faltas (25%) de cada matéria, e qual matéria é o limite.
+- **Diário de classe:** para cada matéria, todas as aulas lançadas (data, conteúdo, professor, aulas e faltas), com a última aula e a última falta. Fica salvo no aparelho e abre mesmo com o NSA fora do ar.
 - **Simulador:** "e se eu faltar 1 quarta e 2 sextas?"
 - **Todas as séries**, inclusive a próxima (matérias, carga horária e limite de faltas antes de começar).
 - **Funciona com o NSA fora do ar:** mostra os últimos dados salvos.
 - **Notificações** quando sai menção nova, aparece falta nova ou a sessão expira.
 
-A média mínima e a regra de faltas podem ser ajustadas na aba **Ajustes**.
+A média mínima, a regra de faltas e o tema (escuro ou claro) podem ser ajustados na aba **Ajustes**.
 
 ## Seus dados e sua senha
 
@@ -86,9 +87,9 @@ Enquanto a aba do NSA estiver aberta, a extensão reenvia os dados a cada hora. 
 Tecnologias: HTML, CSS e JavaScript puro na interface (`www/`), **Electron** no Windows (`electron/`), **Capacitor** no Android e uma extensão **Manifest V3** (`extensao/`).
 
 ```
-www/js/parser.js       lê as tabelas das páginas do NSA
+www/js/parser.js       lê as tabelas das páginas do NSA (boletim, faltas, diário, horário)
 www/js/calc.js         cálculo de média, faltas e simulador
-www/js/nsa-client.js   busca as páginas com a sessão aberta (inclusive trocar de série)
+www/js/nsa-client.js   busca as páginas com a sessão aberta (troca de série e diário de cada matéria)
 www/js/app.js          telas do app
 electron/main.js       app do Windows (login, bandeja, porta local 47811 da extensão)
 extensao/              extensão do navegador (usa parser.js e nsa-client.js do www/)

@@ -19,6 +19,29 @@
   const DIA_PLURAL = ['', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'];
   const nomeSerie = (m) => String(m || '').replace(/(\d+)\s*S[EÉ]RIE/i, '$1ª série').replace(/^./, (c) => c.toUpperCase());
   const hojeDia = () => { const d = new Date().getDay(); return d === 0 ? 7 : d; }; // 1=seg..7=dom
+  const SEMANA_CURTA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const dataDe = (iso) => (iso ? new Date(iso + 'T12:00:00') : null);
+  /** "2026-12-10" -> "qui, 10/12" */
+  function dataCurta(iso, comAno) {
+    const d = dataDe(iso);
+    if (!d || Number.isNaN(d.getTime())) return '—';
+    const dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+    return `${SEMANA_CURTA[d.getDay()]}, ${dd}/${mm}${comAno ? '/' + d.getFullYear() : ''}`;
+  }
+  /** "há 3 dias", "hoje", "ontem" para uma data de aula */
+  function haQuantoTempo(iso) {
+    const d = dataDe(iso);
+    if (!d) return '';
+    const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+    const dias = Math.round((hoje - d) / 86400000);
+    if (dias <= 0) return 'hoje';
+    if (dias === 1) return 'ontem';
+    if (dias < 30) return `há ${dias} dias`;
+    const meses = Math.round(dias / 30);
+    return meses === 1 ? 'há 1 mês' : `há ${meses} meses`;
+  }
+  const porDataDesc = (a, b) => String(b.iso || '').localeCompare(String(a.iso || ''));
 
   function relTime(ts) {
     if (!ts) return 'nunca';
@@ -45,12 +68,22 @@
   }
   const bridge = window.NSABridge || webBridge();
 
-  const DEFAULT_CFG = { ...C.DEFAULTS, intervalo: 60, origin: 'https://nsaetec.com.br', notificar: true, autostart: false };
+  const DEFAULT_CFG = { ...C.DEFAULTS, intervalo: 60, origin: 'https://nsaetec.com.br', notificar: true, autostart: false, tema: 'escuro' };
+
+  /* ---------------- tema claro / escuro ---------------- */
+  function aplicarTema() {
+    const tema = S.cfg.tema === 'claro' ? 'claro' : 'escuro';
+    document.documentElement.dataset.tema = tema;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', tema === 'claro' ? '#f3f2ee' : '#111214');
+    try { localStorage.setItem('minhasnotas:tema', tema); } catch (e) { /* sem storage */ }
+  }
 
   const S = {
     data: null, cfg: { ...DEFAULT_CFG }, log: [],
     session: 'unknown', // unknown | ok | expired | offline
     syncing: false, lastError: null, tab: 'inicio', sim: {}, dia: hojeDia(), notifiedExpired: false, serie: null,
+    diarioSel: null, diarioFiltro: 'todas',
   };
 
   async function persist() {
@@ -166,11 +199,21 @@
       const html = await f.text();
       const r = Client.importHtml(html);
       if (!r.tipo) continue;
+      if (r.tipo === 'aulas') {
+        if (!novo.faltas) novo.faltas = r.faltas;
+        const k = window.NSAParser.key(r.dados.componente);
+        novo.faltas = { ...novo.faltas, diario: { ...(novo.faltas.diario || {}), [k]: { nome: r.dados.componente, aulas: r.dados.aulas, em: Date.now(), assinatura: null } } };
+        got.push('diário de ' + T(r.dados.componente));
+        continue;
+      }
       if (r.tipo === 'boletim' || r.tipo === 'boletimOutro') {
         if (r.dados.modulo) novo.boletins[r.dados.modulo] = r.dados;
         if (r.tipo === 'boletim') novo.boletim = r.dados;
         got.push('boletim ' + (r.dados.modulo || '').toLowerCase());
-      } else { novo[r.tipo] = r.dados; got.push(r.tipo === 'faltas' ? 'faltas' : 'horário'); }
+      } else {
+        if (r.tipo === 'faltas' && novo.faltas && novo.faltas.diario && !r.dados.diario) r.dados.diario = novo.faltas.diario;
+        novo[r.tipo] = r.dados; got.push(r.tipo === 'faltas' ? 'faltas' : 'horário');
+      }
     }
     if (!got.length) { toast('Não reconheci esses arquivos. Salve as páginas Boletim, Aulas e Faltas e Horário do NSA.'); return; }
     const changes = C.diferencas(S.data, novo);
@@ -192,6 +235,7 @@
     if (S.syncing) { cls = 'ok busy'; label = 'Atualizando…'; }
     pill.className = 'pill ' + cls;
     pill.textContent = label;
+    pill.title = label;
 
     const btn = $('#btnSync');
     btn.classList.toggle('spin', S.syncing);
@@ -219,7 +263,7 @@
     renderChrome();
     const v = $('#view');
     if (!S.data && S.tab !== 'ajustes') { v.innerHTML = viewEmpty(); return; }
-    const views = { inicio: viewInicio, mencoes: viewMencoes, faltas: viewFaltas, horario: viewHorario, ajustes: viewAjustes };
+    const views = { inicio: viewInicio, mencoes: viewMencoes, faltas: viewFaltas, diario: viewDiario, horario: viewHorario, ajustes: viewAjustes };
     v.innerHTML = (views[S.tab] || viewInicio)();
   }
 
@@ -339,6 +383,8 @@
         ${alerts.length ? alerts.map(([k, h]) => `<div class="alert ${k}"><span class="dot"></span><div>${h}</div></div>`).join('') : '<div class="alert ok"><span class="dot"></span><div>Tudo em ordem: nenhuma matéria passou do limite de faltas e todas as menções estão garantidas.</div></div>'}
       </div>
 
+      ${ultimasAulasHtml(5, true)}
+
       <div class="section-title"><h2>Novidades</h2><span class="muted">${novidades.length ? '' : 'nenhuma ainda'}</span></div>
       <div class="alert-list">
         ${novidades.map((n) => `<div class="alert info"><span class="dot"></span><div>${esc(n.texto)} <span class="muted small">· ${esc(relTime(n.em))}</span></div></div>`).join('') || '<p class="muted small">Quando sair menção nova ou aparecer falta nova, aparece aqui (e chega notificação).</p>'}
@@ -443,7 +489,7 @@
     const rows = resumoFaltas().sort((a, b) => (a.s.restantes ?? 99) - (b.s.restantes ?? 99)).map(({ c, s }) => {
       const usado = c.permitidas ? Math.min(100, (c.faltas / c.permitidas) * 100) : 0;
       const mcls = s.status === 'estourou' ? 'bad' : s.status === 'atencao' ? 'warn' : '';
-      return `<tr>
+      return `<tr class="clicavel" data-action="abrir-diario" data-k="${esc(c.key)}" title="Ver o diário de ${esc(T(c.nome))}">
         <td>${esc(T(c.nome))}${s.encerrado ? '<span class="tag">encerrada</span>' : ''}</td>
         <td class="num">${c.faltas ?? '—'}<span class="muted"> / ${c.permitidas ?? '—'}</span></td>
         <td class="num ${s.status === 'estourou' ? 'bad-t' : s.status === 'atencao' ? 'warn-t' : 'ok-t'}"><b>${s.restantes ?? '—'}</b></td>
@@ -481,7 +527,7 @@
       ${S.data.horario ? `<div class="grid days">${dayCards}</div>` : '<p class="muted">Sem horário salvo: não dá para calcular por dia da semana.</p>'}
       <p class="muted small">${regra === 'componente' ? '"Por matéria" é o mais seguro: considera a matéria mais apertada daquele dia (o NSA mostra "Faltas permitidas" por matéria).' : '"Total da série" usa o total de faltas permitidas da série inteira.'} Matérias com todas as aulas já dadas ficam de fora.</p>
 
-      <div class="section-title"><h2>Por matéria</h2><span class="muted">${t.faltas ?? '—'} de ${t.permitidas ?? '—'} faltas · freq. total ${fmt(t.freqTotal)}%</span></div>
+      <div class="section-title"><h2>Por matéria</h2><span class="muted">${t.faltas ?? '—'} de ${t.permitidas ?? '—'} faltas · freq. total ${fmt(t.freqTotal)}% · toque numa matéria para ver o diário</span></div>
       <div class="card table-wrap" style="padding:6px 10px">
         <table class="tbl">
           <thead><tr><th>Matéria</th><th class="num">Faltas / limite</th><th class="num">Restam</th><th class="num hide-sm-col">Freq. atual</th><th class="num">Freq. total</th><th class="hide-sm-col">Uso do limite</th></tr></thead>
@@ -495,6 +541,122 @@
         <div class="sim-days">${simDays}</div>
         ${simOut}
       </div>` : ''}`;
+  }
+
+  /* ---------------- diário ---------------- */
+  function diarioDados() {
+    const f = S.data?.faltas;
+    const dia = f?.diario || {};
+    return (f?.componentes || []).map((c) => {
+      const d = dia[c.key] || null;
+      const aulas = (d?.aulas || []).slice().sort(porDataDesc);
+      return { c, d, aulas, ultAula: aulas[0] || null, ultFalta: aulas.find((a) => a.faltas > 0) || null };
+    });
+  }
+
+  function ultimasAulasHtml(qtd, noInicio) {
+    const todas = diarioDados().flatMap((x) => x.aulas.map((a) => ({ ...a, c: x.c }))).sort(porDataDesc).slice(0, qtd);
+    if (!todas.length) return noInicio ? '' : '';
+    return `
+      <div class="section-title"><h2>Últimas aulas lançadas</h2>${noInicio ? '<button class="link" data-action="ir-diario">ver diário completo</button>' : ''}</div>
+      <div class="card lista-aulas">
+        ${todas.map((a) => `
+          <button class="aula-linha ${a.faltas > 0 ? 'com-falta' : ''}" data-action="abrir-diario" data-k="${esc(a.c.key)}">
+            <span class="quando">${esc(dataCurta(a.iso))}</span>
+            <span class="oque"><b>${esc(T(a.c.nome))}</b><span>${esc(a.conteudo || 'Sem conteúdo registrado')}</span></span>
+            <span class="marca">${a.faltas > 0 ? `<span class="falta-tag">${fmt(a.faltas)} falta${a.faltas > 1 ? 's' : ''}</span>` : `<span class="muted small">${fmt(a.aulasDadas)} aula${a.aulasDadas > 1 ? 's' : ''}</span>`}</span>
+          </button>`).join('')}
+      </div>`;
+  }
+
+  function viewDiario() {
+    const f = S.data?.faltas;
+    if (!f || !f.componentes?.length) return '<p class="muted" style="margin-top:20px">Ainda não há dados de faltas salvos.</p>';
+    if (S.diarioSel) return viewDiarioMateria(S.diarioSel);
+    const itens = diarioDados();
+    const temAlgum = itens.some((x) => x.d);
+    const ordem = itens.slice().sort((a, b) => String(b.ultAula?.iso || '').localeCompare(String(a.ultAula?.iso || '')) || a.c.nome.localeCompare(b.c.nome));
+    const cards = ordem.map(({ c, d, aulas, ultAula, ultFalta }) => {
+      const usado = c.permitidas ? Math.min(100, (c.faltas / c.permitidas) * 100) : 0;
+      const mcls = c.faltas > c.permitidas ? 'bad' : usado > 75 ? 'warn' : '';
+      return `
+        <button class="card materia" data-action="abrir-diario" data-k="${esc(c.key)}">
+          <span class="materia-nome">${esc(T(c.nome))}</span>
+          <span class="materia-info">
+            <span><span class="muted">Última aula</span> ${ultAula ? `${esc(dataCurta(ultAula.iso))} <span class="muted">· ${esc(haQuantoTempo(ultAula.iso))}</span>` : `<span class="muted">${d ? 'nenhuma' : 'não baixada'}</span>`}</span>
+            <span><span class="muted">Última falta</span> ${ultFalta ? `<span class="bad-t">${esc(dataCurta(ultFalta.iso))}</span>` : `<span class="muted">${d ? 'nenhuma' : '—'}</span>`}</span>
+          </span>
+          <span class="materia-pe">
+            <span class="num">${c.faltas ?? '—'}<span class="muted"> / ${c.permitidas ?? '—'} faltas</span></span>
+            <span class="muted small">${aulas.length ? aulas.length + ' registro' + (aulas.length > 1 ? 's' : '') : ''}</span>
+          </span>
+          <span class="meter fino ${mcls}"><span style="width:${usado.toFixed(1)}%"></span></span>
+        </button>`;
+    }).join('');
+    return `
+      <div class="section-title" style="margin-top:10px">
+        <h2>Diário de classe</h2>
+        <span class="muted">${f.modulo ? esc(nomeSerie(f.modulo)) + ' · ' : ''}${temAlgum ? 'salvo neste aparelho, abre mesmo com o NSA fora do ar' : 'o diário vem na próxima atualização'}</span>
+      </div>
+      ${ultimasAulasHtml(8, false)}
+      <div class="section-title"><h2>Matérias</h2><span class="muted">ordenadas pela aula mais recente</span></div>
+      <div class="grid cols-3 materias">${cards}</div>`;
+  }
+
+  function viewDiarioMateria(k) {
+    const item = diarioDados().find((x) => x.c.key === k);
+    if (!item) { S.diarioSel = null; return viewDiario(); }
+    const { c, d, aulas, ultAula, ultFalta } = item;
+    const s = C.situacaoFaltas(c, S.cfg);
+    const restam = s && s.restantes != null ? s.restantes : (c.permitidas != null && c.faltas != null ? c.permitidas - c.faltas : null);
+    const profs = [...new Set(aulas.map((a) => a.professor).filter(Boolean))];
+    const umProf = profs.length <= 1;
+    const comFalta = aulas.filter((a) => a.faltas > 0);
+    const lista = S.diarioFiltro === 'faltas' ? comFalta : aulas;
+
+    let mesAtual = '';
+    const linhas = lista.map((a) => {
+      const dt = dataDe(a.iso);
+      const mes = dt ? `${MESES[dt.getMonth()].replace(/^./, (x) => x.toUpperCase())} de ${dt.getFullYear()}` : '';
+      let sep = '';
+      if (mes && mes !== mesAtual) { mesAtual = mes; sep = `<tr class="mes"><td colspan="${umProf ? 4 : 5}">${esc(mes)}</td></tr>`; }
+      return `${sep}<tr class="${a.faltas > 0 ? 'com-falta' : ''}">
+        <td class="d"><b>${esc(dataCurta(a.iso).split(', ')[1] || a.data)}</b><span>${esc(dataCurta(a.iso).split(', ')[0])}</span></td>
+        <td class="c">${esc(a.conteudo || '—')}</td>
+        ${umProf ? '' : `<td class="p">${esc(T(a.professor || ''))}</td>`}
+        <td class="num a" data-rotulo="aulas">${fmt(a.aulasDadas)}</td>
+        <td class="num f" data-rotulo="faltas">${a.faltas > 0 ? `<span class="falta-tag">${fmt(a.faltas)}</span>` : '<span class="muted">0</span>'}</td>
+      </tr>`;
+    }).join('');
+
+    return `
+      <div class="voltar-linha"><button class="link" data-action="fechar-diario">← Todas as matérias</button></div>
+      <div class="materia-topo">
+        <h2>${esc(T(c.nome))}</h2>
+        <p class="muted small">${umProf && profs[0] ? 'Professor(a): ' + esc(T(profs[0])) + ' · ' : ''}${d ? 'diário baixado ' + esc(relTime(d.em)) : 'diário ainda não baixado'}</p>
+      </div>
+      <div class="stats">
+        <div><span>Aulas dadas</span><b>${c.aulasDadas ?? '—'}<small> / ${c.ch ?? '—'}</small></b></div>
+        <div><span>Faltas</span><b class="${c.faltas > c.permitidas ? 'bad-t' : ''}">${c.faltas ?? '—'}<small> / ${c.permitidas ?? '—'}</small></b></div>
+        <div><span>Ainda pode faltar</span><b class="${restam != null && restam <= 0 ? 'bad-t' : restam != null && restam <= 4 ? 'warn-t' : 'ok-t'}">${restam == null ? '—' : Math.max(0, restam)}${restam != null && restam < 0 ? `<small> passou ${-restam}</small>` : ''}</b></div>
+        <div><span>Frequência</span><b>${fmt(c.freqTotal)}%</b></div>
+        <div><span>Última aula</span><b class="menor">${ultAula ? esc(dataCurta(ultAula.iso)) : '—'}</b></div>
+        <div><span>Última falta</span><b class="menor ${ultFalta ? 'bad-t' : ''}">${ultFalta ? esc(dataCurta(ultFalta.iso)) : 'nenhuma'}</b></div>
+      </div>
+      ${!d ? `<div class="alert info" style="margin-top:14px"><span class="dot"></span><div>O diário desta matéria ainda não foi baixado. Ele vem junto na próxima atualização${S.data.importado ? ', ou importe a página de faltas salva com a matéria aberta' : ''}.</div></div>` : `
+      <div class="section-title">
+        <h2>Aulas</h2>
+        <div class="seg">
+          <button data-action="diario-filtro" data-v="todas" class="${S.diarioFiltro !== 'faltas' ? 'on' : ''}">Todas (${aulas.length})</button>
+          <button data-action="diario-filtro" data-v="faltas" class="${S.diarioFiltro === 'faltas' ? 'on' : ''}">Com falta (${comFalta.length})</button>
+        </div>
+      </div>
+      <div class="card table-wrap" style="padding:4px 10px">
+        ${lista.length ? `<table class="tbl diario">
+          <thead><tr><th>Data</th><th>Conteúdo</th>${umProf ? '' : '<th>Professor</th>'}<th class="num">Aulas</th><th class="num">Faltas</th></tr></thead>
+          <tbody>${linhas}</tbody>
+        </table>` : '<p class="muted small" style="padding:10px 4px">Nenhuma falta registrada nesta matéria.</p>'}
+      </div>`}`;
   }
 
   function viewHorario() {
@@ -548,6 +710,17 @@
         </div>
       </div>
 
+      <div class="section-title"><h2>Aparência</h2></div>
+      <div class="card">
+        <div class="form-row">
+          <div class="lbl"><b>Tema</b><span>Também dá para trocar pelo botão no topo.</span></div>
+          <div class="seg">
+            <button data-action="tema" data-v="escuro" class="${c.tema !== 'claro' ? 'on' : ''}">Escuro</button>
+            <button data-action="tema" data-v="claro" class="${c.tema === 'claro' ? 'on' : ''}">Claro</button>
+          </div>
+        </div>
+      </div>
+
       <div class="section-title"><h2>Cálculos</h2></div>
       <div class="card">
         <div class="form-row">
@@ -588,7 +761,7 @@
           <div class="lbl"><b>Apagar dados salvos</b><span>Remove boletim, faltas, horário e novidades deste aparelho.</span></div>
           <button class="btn btn-danger btn-sm" data-action="wipe">Apagar</button>
         </div>
-        <div class="form-row"><div class="lbl"><span>Minhas Notas 1.0 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
+        <div class="form-row"><div class="lbl"><span>Minhas Notas 1.2 · ${esc(bridge.platform)} · os dados ficam só neste aparelho.</span></div></div>
       </div>`;
   }
 
@@ -604,7 +777,7 @@
 
   document.addEventListener('click', async (e) => {
     const tab = e.target.closest('#tabs button');
-    if (tab) { S.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return; }
+    if (tab) { S.tab = tab.dataset.tab; if (S.tab === 'diario') S.diarioSel = null; render(); window.scrollTo(0, 0); return; }
     const el = e.target.closest('[data-action]');
     if (!el) return;
     const a = el.dataset.action;
@@ -621,6 +794,14 @@
       return render();
     }
     if (a === 'simreset') { S.sim = {}; return render(); }
+    if (a === 'abrir-diario') { S.tab = 'diario'; S.diarioSel = el.dataset.k; S.diarioFiltro = 'todas'; render(); window.scrollTo(0, 0); return; }
+    if (a === 'fechar-diario') { S.diarioSel = null; render(); window.scrollTo(0, 0); return; }
+    if (a === 'ir-diario') { S.tab = 'diario'; S.diarioSel = null; render(); window.scrollTo(0, 0); return; }
+    if (a === 'diario-filtro') { S.diarioFiltro = el.dataset.v; return render(); }
+    if (a === 'tema' || a === 'alternar-tema') {
+      S.cfg.tema = a === 'tema' ? el.dataset.v : (S.cfg.tema === 'claro' ? 'escuro' : 'claro');
+      aplicarTema(); await persist(); return render();
+    }
     if (a === 'wipe') {
       if (!confirm('Apagar todos os dados salvos neste aparelho?')) return;
       S.data = null; S.log = []; await persist(); toast('Dados apagados'); return render();
@@ -657,6 +838,7 @@
       if (Array.isArray(log)) S.log = log;
     } catch (e) { /* começa vazio */ }
     if (window.__NSA_DEMO__ && !S.data) S.data = window.__NSA_DEMO__; // usado só na prévia
+    aplicarTema();
     render();
     schedule();
     setInterval(renderChrome, 60000); // atualiza o "há X min"

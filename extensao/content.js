@@ -44,7 +44,7 @@
       resultado = resp && resp.ok
         ? { ok: true, materias: (dados.boletim && dados.boletim.componentes || []).length }
         : { ok: false, erro: (resp && resp.erro) || 'Não consegui falar com o app.' };
-      await guardar({ cache: { boletins: dados.boletins, boletinsEm: dados.boletinsEm } });
+      await guardar({ cache: { boletins: dados.boletins, boletinsEm: dados.boletinsEm, faltas: dados.faltas } });
       if (resultado.ok) await guardar({ ultimoEnvio: Date.now() });
     } catch (e) {
       resultado = e && e.code === 'SESSION'

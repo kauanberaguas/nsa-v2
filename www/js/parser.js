@@ -89,6 +89,63 @@
     };
   }
 
+  /* ---------------- Diário da matéria (clicar na matéria em Aulas e Faltas) ---------------- */
+  /** "10/12/2026" -> "2026-12-10" */
+  function isoData(s) {
+    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || ''));
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+  }
+
+  /**
+   * Lê a tabela "Aulas do componente". Procura pela tabela cujos títulos têm "Data" e
+   * "Conteúdo", então não depende do id interno. Também devolve os links de página
+   * (quando a matéria tem muitas aulas e o NSA divide em páginas).
+   */
+  function parseAulas(htmlOrDoc) {
+    const doc = toDoc(htmlOrDoc);
+    const out = { encontrado: false, componente: null, aulas: [], paginas: [] };
+    const lbl = txt(doc.getElementById('ctl00_ContentPlaceHolder1_lblComponente'));
+    if (lbl) out.componente = lbl.replace(/^.*?componente\s*:\s*/i, '').trim() || null;
+
+    for (const table of doc.querySelectorAll('table')) {
+      if (table.id === ID.gvFaltas) continue;
+      const rows = Array.from(table.rows || []);
+      const head = rows.find((tr) => tr.querySelector('th'));
+      if (!head) continue;
+      const cols = Array.from(head.cells).map((c) => key(txt(c)));
+      const iData = cols.findIndex((h) => h.startsWith('DATA'));
+      const iCont = cols.findIndex((h) => h.includes('CONTEUDO'));
+      if (iData < 0 || iCont < 0) continue;
+      const iProf = cols.findIndex((h) => h.startsWith('PROFESSOR'));
+      const iAulas = cols.findIndex((h) => h.startsWith('AULAS'));
+      const iFaltas = cols.findIndex((h) => h.startsWith('FALTA'));
+      out.encontrado = true;
+
+      for (const tr of rows) {
+        if (tr === head || tr.querySelector('table')) continue; // cabeçalho e linha de páginas
+        const td = tr.cells;
+        if (td.length < cols.length) continue;
+        const data = txt(td[iData]);
+        if (!/\d{1,2}\/\d{1,2}\/\d{4}/.test(data)) continue;
+        out.aulas.push({
+          data,
+          iso: isoData(data),
+          conteudo: txt(td[iCont]),
+          professor: iProf >= 0 ? txt(td[iProf]).replace(/\s*\(\s*\)\s*$/, '') : null,
+          aulasDadas: iAulas >= 0 ? num(txt(td[iAulas])) : null,
+          faltas: iFaltas >= 0 ? num(txt(td[iFaltas])) : null,
+        });
+      }
+      // links de página do GridView: __doPostBack('...','Page$2')
+      for (const a of table.querySelectorAll('a[href*="Page$"]')) {
+        const m = /__doPostBack\(\s*['"]([^'"]+)['"]\s*,\s*['"](Page\$(\d+))['"]/.exec(a.getAttribute('href').replace(/&#39;/g, "'"));
+        if (m) out.paginas.push({ target: m[1], arg: m[2], n: Number(m[3]) });
+      }
+      break;
+    }
+    return out;
+  }
+
   /* ---------------- Boletim (alunos_mencoes.aspx) ---------------- */
   function parseBoletim(htmlOrDoc) {
     const doc = toDoc(htmlOrDoc);
@@ -176,9 +233,13 @@
       if (td.length < 8) continue;
       const nome = txt(td[0]);
       if (!nome) continue;
+      // link que abre o diário da matéria: __doPostBack('...gvFaltas','comp$N')
+      const a = td[0].querySelector('a[href*="__doPostBack"]');
+      const m = a && /__doPostBack\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]/.exec(a.getAttribute('href').replace(/&#39;/g, "'"));
       out.componentes.push({
         nome,
         key: key(nome),
+        alvoDiario: m ? { target: m[1], arg: m[2] } : null,
         grupo: txt(td[1]) || null,
         ch: num(txt(td[2])),
         aulasDadas: num(txt(td[3])),
@@ -279,7 +340,7 @@
     return params;
   }
 
-  const api = { parseBoletim, parseFaltas, parseHorario, isLoggedIn, buildPostback, key, num, toDoc, ID };
+  const api = { parseBoletim, parseFaltas, parseHorario, parseAulas, isLoggedIn, buildPostback, key, num, toDoc, ID };
   root.NSAParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

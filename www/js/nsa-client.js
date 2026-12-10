@@ -95,7 +95,44 @@
     return { boletim: b, boletins, boletinsEm: Date.now() };
   }
 
-  async function fetchFaltas(bridge, origin, moduloPreferido) {
+  /**
+   * Diário de cada matéria (o mesmo que aparece ao clicar na matéria em "Aulas e Faltas").
+   * Para não pesar no servidor da escola, só baixa de novo a matéria cujas aulas dadas ou
+   * faltas mudaram, ou cujo diário salvo tem mais de 1 dia.
+   */
+  async function fetchDiario(bridge, url, baseHtml, f, anterior) {
+    const diario = {};
+    const lista = f.componentes || [];
+    for (let i = 0; i < lista.length; i++) {
+      const c = lista[i];
+      const ant = anterior && anterior[c.key];
+      const assinatura = `${c.aulasDadas}|${c.faltas}`;
+      if (ant && ant.assinatura === assinatura && Date.now() - (ant.em || 0) < DIA_MS) { diario[c.key] = ant; continue; }
+      const alvo = c.alvoDiario || { target: 'ctl00$ContentPlaceHolder1$gvFaltas', arg: 'comp$' + i };
+      try {
+        let r = await postback(bridge, url, baseHtml, alvo.target, alvo.arg);
+        let pag = P.parseAulas(r.html);
+        if (!pag.encontrado) { if (ant) diario[c.key] = ant; continue; }
+        const aulas = pag.aulas.slice();
+        const vistas = new Set([1]);
+        for (let volta = 0; volta < 40; volta++) {
+          const prox = pag.paginas.filter((p) => !vistas.has(p.n)).sort((a, b) => a.n - b.n)[0];
+          if (!prox) break;
+          vistas.add(prox.n);
+          r = await postback(bridge, url, r.html, prox.target, prox.arg);
+          pag = P.parseAulas(r.html);
+          aulas.push(...pag.aulas);
+        }
+        diario[c.key] = { nome: c.nome, aulas, em: Date.now(), assinatura };
+      } catch (e) {
+        if (e.code === 'SESSION') throw e;
+        if (ant) diario[c.key] = ant;
+      }
+    }
+    return diario;
+  }
+
+  async function fetchFaltas(bridge, origin, moduloPreferido, cache) {
     const url = origin + PAGES.faltas;
     let res = await get(bridge, origin, PAGES.faltas);
     let f = P.parseFaltas(res.html);
@@ -106,6 +143,13 @@
       }).toString();
       res = await request(bridge, { url, method: 'POST', body, headers: FORM });
       f = P.parseFaltas(res.html);
+    }
+    if (f.componentes.length) {
+      const ant = cache && cache.faltas && cache.faltas.modulo === f.modulo ? cache.faltas.diario : null;
+      try { f.diario = await fetchDiario(bridge, url, res.html, f, ant); } catch (e) {
+        if (e.code === 'SESSION') throw e;
+        if (ant) f.diario = ant;
+      }
     }
     return f;
   }
@@ -119,7 +163,7 @@
   async function fetchAll(bridge, origin, cache) {
     origin = String(origin || '').replace(/\/+$/, '');
     const { boletim, boletins, boletinsEm } = await fetchBoletins(bridge, origin, cache);
-    const faltas = await fetchFaltas(bridge, origin, boletim.modulo);
+    const faltas = await fetchFaltas(bridge, origin, boletim.modulo, cache);
     let horario = null;
     try { horario = await fetchHorario(bridge, origin); } catch (e) { if (e.code === 'SESSION') throw e; }
     return { boletim, boletins, boletinsEm, faltas, horario };
@@ -133,7 +177,12 @@
       const atual = !b.moduloAtual || !b.modulo || b.modulo === b.moduloAtual;
       return { tipo: atual ? 'boletim' : 'boletimOutro', dados: b };
     }
-    if (doc.getElementById(P.ID.gvFaltas)) return { tipo: 'faltas', dados: P.parseFaltas(doc) };
+    if (doc.getElementById(P.ID.gvFaltas)) {
+      // página de faltas salva com o diário de uma matéria aberto
+      const a = P.parseAulas(doc);
+      if (a.encontrado && a.componente && a.aulas.length) return { tipo: 'aulas', dados: a, faltas: P.parseFaltas(doc) };
+      return { tipo: 'faltas', dados: P.parseFaltas(doc) };
+    }
     if (doc.getElementById(P.ID.gvHorario)) return { tipo: 'horario', dados: P.parseHorario(doc) };
     return { tipo: null };
   }
