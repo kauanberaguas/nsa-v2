@@ -29,7 +29,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/MinhasNotas-Windows.exe
+          path: dist/BoletimDeBolso-Windows.exe
 
   android:
     name: Android (.apk)
@@ -64,8 +64,8 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p assets
-          cp resources/icon.png assets/icon-only.png
-          npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#0e1118' --iconBackgroundColorDark '#0e1118' --splashBackgroundColor '#0e1118' --splashBackgroundColorDark '#0e1118'
+          cp resources/icon-only.png resources/icon-foreground.png resources/icon-background.png assets/
+          npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#111214' --iconBackgroundColorDark '#111214' --splashBackgroundColor '#111214' --splashBackgroundColorDark '#111214'
       - name: Compilar APK
         working-directory: android
         env:
@@ -88,16 +88,16 @@ jobs:
             echo "$CHAVE_ANDROID" | base64 -d > "$RUNNER_TEMP/chave.jks"
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
             "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/alinhado.apk"
-            "$BT/apksigner" sign --ks "$RUNNER_TEMP/chave.jks" --ks-key-alias minhasnotas --ks-pass env:SENHA_CHAVE --key-pass env:SENHA_CHAVE --out ../MinhasNotas-Android.apk "$RUNNER_TEMP/alinhado.apk"
-            "$BT/apksigner" verify ../MinhasNotas-Android.apk
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/chave.jks" --ks-key-alias minhasnotas --ks-pass env:SENHA_CHAVE --key-pass env:SENHA_CHAVE --out ../BoletimDeBolso-Android.apk "$RUNNER_TEMP/alinhado.apk"
+            "$BT/apksigner" verify ../BoletimDeBolso-Android.apk
             rm -f "$RUNNER_TEMP/chave.jks"
           else
-            mv app/build/outputs/apk/debug/app-debug.apk ../MinhasNotas-Android.apk
+            mv app/build/outputs/apk/debug/app-debug.apk ../BoletimDeBolso-Android.apk
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: MinhasNotas-Android.apk
+          path: BoletimDeBolso-Android.apk
 
   extensao:
     name: Extensão do navegador (.zip)
@@ -109,12 +109,12 @@ jobs:
           mkdir -p extensao/lib
           cp www/js/parser.js www/js/nsa-client.js extensao/lib/
           mkdir -p pacote
-          cp -r extensao pacote/MinhasNotas-Extensao
-          cd pacote && zip -r ../MinhasNotas-Extensao.zip MinhasNotas-Extensao
+          cp -r extensao pacote/BoletimDeBolso-Extensao
+          cd pacote && zip -r ../BoletimDeBolso-Extensao.zip BoletimDeBolso-Extensao
       - uses: actions/upload-artifact@v4
         with:
           name: extensao
-          path: MinhasNotas-Extensao.zip
+          path: BoletimDeBolso-Extensao.zip
 
   release:
     name: Publicar na Release
@@ -136,30 +136,30 @@ jobs:
 
             | Arquivo | Para |
             |---|---|
-            | **MinhasNotas-Android.apk** | Celular Android |
-            | **MinhasNotas-Windows.exe** | Computador com Windows (instalador) |
-            | **MinhasNotas-Extensao.zip** | Extensão para Chrome, Opera ou Edge (use junto com o app do Windows) |
+            | **BoletimDeBolso-Android.apk** | Celular Android |
+            | **BoletimDeBolso-Windows.exe** | Computador com Windows (instalador) |
+            | **BoletimDeBolso-Extensao.zip** | Extensão para Chrome, Opera ou Edge (use junto com o app do Windows) |
 
             Ignore os arquivos "Source code": são só o código-fonte.
 
             ### Android
-            1. Baixe o `MinhasNotas-Android.apk` pelo celular e abra.
+            1. Baixe o `BoletimDeBolso-Android.apk` pelo celular e abra.
             2. Se pedir, permita instalar apps desta fonte.
             3. Abra o app, toque em **Entrar no NSA** e faça o login normalmente.
             4. Se ao atualizar aparecer "app não instalado", desinstale a versão antiga e instale de novo.
             5. O app só acessa o site do NSA, não pede câmera, microfone, contatos nem arquivos, e não guarda sua senha.
 
             ### Windows
-            1. Baixe e abra o `MinhasNotas-Windows.exe`.
+            1. Baixe e abra o `BoletimDeBolso-Windows.exe`.
             2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**.
             3. Abra o app e clique em **Entrar no NSA**.
             4. Se a verificação de segurança do NSA der erro na janela do app, use a extensão abaixo.
 
             ### Extensão (Chrome, Opera, Opera GX, Edge)
-            1. Baixe o `MinhasNotas-Extensao.zip` e extraia (botão direito → Extrair tudo).
+            1. Baixe o `BoletimDeBolso-Extensao.zip` e extraia (botão direito → Extrair tudo).
             2. Abra `chrome://extensions` (no Opera: `opera://extensions`, no Edge: `edge://extensions`).
             3. Ligue o **Modo do desenvolvedor**.
-            4. Clique em **Carregar sem compactação** e escolha a pasta `MinhasNotas-Extensao` extraída.
+            4. Clique em **Carregar sem compactação** e escolha a pasta `BoletimDeBolso-Extensao` extraída.
             5. Deixe o app do Windows aberto, entre no NSA pelo navegador e pronto: os dados chegam no app sozinhos e são reenviados a cada hora enquanto a aba do NSA estiver aberta.
 
             Projeto não oficial, sem vínculo com o Centro Paula Souza ou com o NSA. O login é feito no próprio site da escola e a senha não é guardada.
