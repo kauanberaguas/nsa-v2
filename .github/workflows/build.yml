@@ -47,7 +47,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # O Android SDK já vem instalado no ubuntu-latest; só garantimos as licenças.
+      - name: Aceitar licenças do Android SDK
+        continue-on-error: true
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: npm install --no-audit --no-fund --ignore-scripts
       - name: Criar projeto Android
         run: |
@@ -64,13 +67,4 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../MinhasNotas.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MinhasNotas-Android
-          path: MinhasNotas.apk
-      - name: Publicar na Release (só em tags)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: MinhasNotas.apk
+          cp
